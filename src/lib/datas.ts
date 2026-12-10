@@ -45,3 +45,8 @@ export function somarMeses(mes: string, n: number): string {
   const d = new Date(Date.UTC(a, m - 1 + n, 15));
   return d.toISOString().slice(0, 7);
 }
+
+// "dez. de 2026"
+export function mesCurto(mes: string): string {
+  return new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" });
+}

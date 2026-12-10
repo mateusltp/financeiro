@@ -11,6 +11,14 @@ async function CurrentUser() {
   return <span>{name}</span>;
 }
 
+// "Atualizar dados" só aparece para o Mateus.
+async function NavDoUsuario() {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data } = await supabase.from("membro").select("papel").eq("email", (user?.email ?? "").toLowerCase()).maybeSingle();
+  return <NavLinks mateus={data?.papel === "mateus"} />;
+}
+
 export default function AppLayout({ children }: LayoutProps<"/">) {
   return (
     <>
@@ -21,7 +29,9 @@ export default function AppLayout({ children }: LayoutProps<"/">) {
             Meu financeiro<small>Planejar. Cuidar. Viver.</small>
           </div>
         </div>
-        <NavLinks />
+        <Suspense fallback={<NavLinks />}>
+          <NavDoUsuario />
+        </Suspense>
         <div className="sidebar-foot">
           <Suspense>
             <CurrentUser />

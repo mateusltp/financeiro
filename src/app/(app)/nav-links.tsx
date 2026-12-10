@@ -8,12 +8,13 @@ const LINKS = [
   { href: "/casa", icon: "C", label: "Casa" },
   { href: "/fatura", icon: "F", label: "Fatura" },
 ];
+const SO_MATEUS = [{ href: "/atualizar", icon: "↑", label: "Atualizar dados" }];
 
-export function NavLinks() {
+export function NavLinks({ mateus = false }: { mateus?: boolean }) {
   const pathname = usePathname();
   return (
     <nav aria-label="Painéis financeiros">
-      {LINKS.map((link) => (
+      {[...LINKS, ...(mateus ? SO_MATEUS : [])].map((link) => (
         <Link
           key={link.href}
           href={link.href}

@@ -10,10 +10,11 @@
 //   - HistoricoFatura: só os 4 primeiros registros; o resto são pares de teste.
 //   - Lancamentos, Cartoes, Planejamento, Configuracao: vazias.
 import { createRequire } from "node:module";
-import type { Workbook, Worksheet, Row, Cell } from "exceljs";
+import type { Workbook } from "exceljs";
+import { pastaDoWorkbook } from "../src/lib/planilha/excel.ts";
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { lerPlanilhaCasa, lerResumo, totalGastosCasal, type Celula, type Grade, type Pasta } from "../src/lib/planilha/ler.ts";
+import { lerPlanilhaCasa, lerResumo, totalGastosCasal, type Celula, type Pasta } from "../src/lib/planilha/ler.ts";
 
 const require = createRequire(import.meta.url);
 const ExcelJS = require("exceljs");
@@ -24,31 +25,10 @@ const ARQ_BASE = path.join(RAIZ, "dados", "Meu financeiro - base do aplicativo.x
 const SAIDA = path.join(RAIZ, "dados", "importacao-inicial.sql");
 const HISTORICO_MANTIDO = 4;
 
-function valor(v: unknown): Celula {
-  if (v == null || v instanceof Date || ["number", "string", "boolean"].includes(typeof v)) return v as Celula;
-  const o = v as Record<string, unknown>;
-  if ("result" in o) return valor(o.result);
-  if ("richText" in o) return (o.richText as { text: string }[]).map((t) => t.text).join("");
-  if ("text" in o) return String(o.text);
-  if ("error" in o) return null;
-  return null;
-}
-
 async function abrir(arquivo: string): Promise<Pasta> {
   const wb: Workbook = new ExcelJS.Workbook();
   await wb.xlsx.readFile(arquivo);
-  const pasta: Pasta = {};
-  wb.eachSheet((ws: Worksheet) => {
-    const grade: Grade = [];
-    ws.eachRow({ includeEmpty: true }, (row: Row, n: number) => {
-      const linha: Celula[] = [];
-      row.eachCell({ includeEmpty: false }, (c: Cell, col: number) => { linha[col - 1] = valor(c.value); });
-      grade[n - 1] = linha;
-    });
-    for (let i = 0; i < grade.length; i++) grade[i] ??= [];
-    pasta[ws.name] = grade;
-  });
-  return pasta;
+  return pastaDoWorkbook(wb);
 }
 
 const sql = (v: unknown): string => {
