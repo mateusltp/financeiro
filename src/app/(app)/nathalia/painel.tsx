@@ -5,6 +5,7 @@ import { parcelasProximoMes, planoSemanal } from "@/lib/nathalia/plano";
 import { SeletorMes } from "./seletor-mes";
 import { AtualizarFatura } from "./atualizar-fatura";
 import { GastosCartao, type Gasto } from "./gastos-cartao";
+import { ChatGastos } from "./chat";
 
 const dataBR = (d: string) => d.split("-").reverse().join("/");
 
@@ -105,6 +106,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
         </>
       )}
 
+      <ChatGastos mes={mes} />
       <GastosCartao mes={mes} gastos={gastos} />
     </>
   );

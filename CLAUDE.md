@@ -42,6 +42,7 @@ Leia esses arquivos antes de desenhar qualquer coisa. Eles são a especificaçã
   - *Vem da planilha (o upload atualiza):* aba `Casa`, abas `Gastos AAAA`, `Resumo` (salário, guardado, despesas da casa, fatura atual).
   - *Nasce no app (o upload nunca apaga):* gastos no cartão lançados pela Nathalia, lançamentos do chat Gemini, histórico da fatura atual, faturas importadas do PDF.
 - **Fatura atual: a planilha sempre manda.** No upload, o valor do `Resumo` substitui o valor do app, inclusive no mês corrente. Toda troca grava o histórico (anterior, novo, diferença), e a prévia avisa quanto do que foi lançado no app será substituído.
+  - *Como "vale a mais recente" foi implementado (2026-12-11):* `resumo_mes.fatura_planilha` guarda o último valor vindo da planilha. No upload, a fatura atual só é trocada se o valor da planilha mudou desde o último upload; se não mudou, quem mudou depois foi o app (Nathalia), e o valor do app fica.
 - **"Atualizar fatura atual" é a verdade** (2026-12-10): o valor digitado substitui a fatura do mês, e a diferença para o valor anterior desconta da semana em que foi feita (origem `manual`, `gasto = 0` no histórico). Isso corrige o app antigo, em que a atualização manual era gravada como gasto e não aparecia em nenhuma semana. Entre o upload da planilha e a atualização manual, vale a mais recente.
 - Alternativa adiada: botão "Sincronizar" lendo a planilha do Google direto pela API (exige conta de serviço). Pode substituir o upload depois sem refazer o resto.
 

@@ -38,7 +38,7 @@ Antes, copie `.env.example` para `.env.local` e preencha os valores (veja abaixo
 
 ### 3. Vercel
 1. Em https://vercel.com, *Add New > Project* e importe o repositório `financeiro` do GitHub.
-2. Em *Environment Variables*, cadastre as mesmas variáveis do `.env.local`.
+2. Em *Environment Variables*, cadastre as mesmas variáveis do `.env.local`, inclusive `GEMINI_API_KEY` (chat).
 3. Depois do primeiro deploy, adicione o endereço da Vercel no Supabase (Site URL e Redirect URLs) e no Google (Origens autorizadas).
 
 ## Quem pode entrar
