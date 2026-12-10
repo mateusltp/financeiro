@@ -112,3 +112,8 @@ td small { display: block; color: #748194; font-size: 11px; margin-top: 5px; }
 tr.total td { font-weight: 700; border-top: 2px solid #d6dee6; }
 @media (max-width: 1100px) { .columns { grid-template-columns: 1fr; gap: 0; } .cards.three { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 700px) { .bar-row { grid-template-columns: 70px 1fr 100px; gap: 7px; } }
+
+/* Fatura: barra de progresso das parcelas */
+.parcela-progresso { position: relative; width: 110px; height: 20px; background: #eef2f5; border-radius: 6px; overflow: hidden; }
+.parcela-progresso > div { height: 100%; background: #7fd3b8; }
+.parcela-progresso > span { position: absolute; inset: 0; text-align: center; line-height: 20px; font-size: 11px; font-weight: 700; color: #103c30; }
