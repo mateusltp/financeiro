@@ -55,6 +55,8 @@ Leia esses arquivos antes de desenhar qualquer coisa. Eles são a especificaçã
 ## Ambiente
 - Computador de trabalho do Mateus, sem permissão de instalar programas. Node.js portátil em `C:\Users\moes\Downloads\node-v26.15.0-win-x64\node-v26.15.0-win-x64`. A cada terminal novo (Command Prompt): `set PATH=<essa pasta>;%PATH%`. Se alguma biblioteca reclamar do Node 26, trocar por LTS.
 - Git e VS Code já instalados. Contas: GitHub, Supabase (plano gratuito) e Vercel.
+- **Publicado na Vercel desde 2026-12-10**: cada push no `main` vai direto para produção. Por isso, push continua precisando de autorização, e migrations novas devem ser rodadas no Supabase antes do push que depende delas.
+- O Git deste computador tem a credencial da conta do trabalho; o `origin` usa `https://mateusltp@github.com/...` para o push sair pela conta pessoal.
 
 ## Regras de trabalho
 - **Segredos** (chave do Gemini, chaves do Supabase) só em `.env.local` e nas variáveis da Vercel. Nunca no código, nunca no chat. `.env*` no `.gitignore`.
