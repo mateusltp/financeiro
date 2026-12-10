@@ -1,0 +1,240 @@
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
+import { hojeSP, somarMeses } from "@/lib/datas";
+import { reais } from "@/lib/dinheiro";
+import { secoesGastosCasal, type ItemGastos } from "@/lib/casa/gastos-casal";
+import { SeletorMesCasa } from "./seletor-mes";
+
+type Visao = "consolidado" | "casal" | "casa";
+const VISOES: { chave: Visao; nome: string }[] = [
+  { chave: "consolidado", nome: "Consolidado" },
+  { chave: "casal", nome: "Gastos do casal" },
+  { chave: "casa", nome: "Despesas da casa" },
+];
+
+export const mesLongo = (mes: string) =>
+  new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+const mesCurto = (mes: string) =>
+  new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" });
+
+export async function PainelCasa({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = await searchParams;
+  const supabase = await createClient();
+  const mesesQ = await supabase.from("casa_mes").select("mes").order("mes", { ascending: false });
+  if (mesesQ.error) return <Erro texto={mesesQ.error.message} />;
+  const meses = (mesesQ.data ?? []).map((m) => m.mes as string);
+  if (!meses.length) return <p className="notice">Nenhum mês da aba Casa no banco ainda.</p>;
+
+  const atual = hojeSP().slice(0, 7);
+  const pedido = typeof params.mes === "string" ? params.mes : "";
+  const mes = meses.includes(pedido) ? pedido : meses.includes(atual) ? atual : meses[0];
+  const visao: Visao = VISOES.some((v) => v.chave === params.visao) ? (params.visao as Visao) : "consolidado";
+
+  const link = (v: Visao) => `/casa?mes=${mes}&visao=${v}`;
+  return (
+    <>
+      <SeletorMesCasa mes={mes} meses={meses.map((m) => ({ valor: m, nome: mesCurto(m) }))} visao={visao} />
+      <div className="subtabs" role="group" aria-label="Visões da casa">
+        {VISOES.map((v) => (
+          <Link key={v.chave} href={link(v.chave)} className={v.chave === visao ? "active" : undefined}
+            aria-current={v.chave === visao ? "page" : undefined}>
+            {v.nome}
+          </Link>
+        ))}
+      </div>
+      {visao === "consolidado" && <Consolidado mes={mes} />}
+      {visao === "casal" && <GastosCasal mes={mes} />}
+      {visao === "casa" && <DespesasCasa mes={mes} meses={meses} />}
+    </>
+  );
+}
+
+// ===== Consolidado: o que a Nathalia paga no mês =====
+async function Consolidado({ mes }: { mes: string }) {
+  const supabase = await createClient();
+  const [casaQ, linhasQ] = await Promise.all([
+    supabase.from("casa_mes").select("parte_mateus, parte_nathalia").eq("mes", mes).maybeSingle(),
+    supabase.from("casa_consolidado").select("posicao, chave, rotulo, valor").eq("mes", mes).order("posicao"),
+  ]);
+  const erro = casaQ.error ?? linhasQ.error;
+  if (erro) return <Erro texto={erro.message} />;
+  const linhas = linhasQ.data ?? [];
+  const pix = linhas.find((l) => l.chave === "pix");
+  const itens = linhas.filter((l) => l.chave !== "pix");
+  const soma = itens.reduce((t, l) => t + l.valor, 0);
+  const total = pix ? pix.valor : soma;
+
+  return (
+    <div className="panel">
+      <h2>Consolidado de {mesLongo(mes)}</h2>
+      <div className="cards three">
+        <Card rotulo="Casa: Mateus" valor={reais(casaQ.data?.parte_mateus)} nota="Parte dele na casa" />
+        <Card rotulo="Casa: Nathalia" valor={reais(casaQ.data?.parte_nathalia)} nota="Parte dela na casa" />
+        <Card destaque rotulo="Nathalia paga no total" valor={linhas.length ? reais(total) : "--"} nota="Casa + cartão + gastos" />
+      </div>
+      {!linhas.length ? (
+        <p className="muted">Este mês não tem o consolidado (colunas L e M) na aba Casa da planilha.</p>
+      ) : (
+        <>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Item</th><th className="amount">Valor</th></tr></thead>
+              <tbody>
+                {itens.map((l) => {
+                  let rotulo = l.rotulo;
+                  if (l.chave === "casa") rotulo = "Casa (parte da Nathalia)";
+                  if (l.chave === "extra" && /^gastos\s*20\d{2}$/i.test(l.rotulo)) rotulo += " (gastos do casal)";
+                  return <tr key={l.posicao}><td>{rotulo}</td><td className="amount">{l.valor ? reais(l.valor) : "-"}</td></tr>;
+                })}
+                <tr className="total"><td>Total que a Nathalia paga</td><td className="amount">{reais(total)}</td></tr>
+              </tbody>
+            </table>
+          </div>
+          {!pix && <p className="notice">Linha Pix não encontrada; total calculado pela soma das linhas.</p>}
+          {pix && Math.abs(pix.valor - soma) > 2 && <p className="notice">O total Pix da planilha difere da soma das linhas.</p>}
+        </>
+      )}
+    </div>
+  );
+}
+
+// ===== Gastos do casal =====
+async function GastosCasal({ mes }: { mes: string }) {
+  const supabase = await createClient();
+  const [mesQ, itensQ] = await Promise.all([
+    supabase.from("gastos_casal_mes").select("aba, formato, total_planilha").eq("mes", mes).maybeSingle(),
+    supabase.from("gastos_casal_item").select("secao, ordem, descricao, valor").eq("mes", mes),
+  ]);
+  const erro = mesQ.error ?? itensQ.error;
+  if (erro) return <Erro texto={erro.message} />;
+  if (!mesQ.data) return <div className="panel"><p className="muted">Aba de gastos de {mes.slice(0, 4)} não encontrada na planilha.</p></div>;
+
+  const { secoes, total } = secoesGastosCasal(mesQ.data.formato as "secoes" | "antigo", (itensQ.data ?? []) as ItemGastos[]);
+  const difere = mesQ.data.total_planilha !== null && Math.abs(total - mesQ.data.total_planilha) > 2;
+  return (
+    <>
+      <p className="muted">Origem: aba {mesQ.data.aba} da planilha, {mesLongo(mes)}.</p>
+      {secoes.map((s, i) => (
+        <section className="panel" key={s.chave}>
+          <h2>{i + 1}. {s.titulo}</h2>
+          <span className="muted">{s.nota}</span>
+          <div className="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Item</th><th className="amount">Valor lançado</th><th className="amount">{i === 2 ? "Descontado" : "Nathalia paga"}</th></tr>
+              </thead>
+              <tbody>
+                {s.itens.length ? s.itens.map((it, k) => (
+                  <tr key={k}><td>{it.nome}</td><td className="amount">{reais(it.valor)}</td><Valor c={it.parte} /></tr>
+                )) : <tr><td>Sem lançamentos neste mês</td><td className="amount">-</td><td className="amount">-</td></tr>}
+                <tr className="total"><td>Subtotal {i + 1}</td><td className="amount">{reais(s.bruto)}</td><Valor c={s.subtotal} /></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+      <div className="cards">
+        <Card destaque rotulo="Total gastos do casal" valor={reais(total)} nota="Subtotal 1 + 2 − metade do 3" />
+      </div>
+      {difere && <p className="notice">A soma dos subtotais difere do total da planilha ({reais(mesQ.data.total_planilha)}).</p>}
+    </>
+  );
+}
+
+// ===== Despesas da casa: ranking e detalhamento =====
+async function DespesasCasa({ mes, meses }: { mes: string; meses: string[] }) {
+  const supabase = await createClient();
+  const recentes = meses.filter((m) => m <= mes).slice(0, 6);
+  const anterior = somarMeses(mes, -1);
+  const [despQ, mercadoQ] = await Promise.all([
+    supabase.from("casa_despesa").select("mes, ordem, descricao, valor").in("mes", [...new Set([...recentes, anterior])]),
+    supabase.from("casa_mercado").select("ordem, data, valor, local").eq("mes", mes).order("ordem"),
+  ]);
+  const erro = despQ.error ?? mercadoQ.error;
+  if (erro) return <Erro texto={erro.message} />;
+  const todas = despQ.data ?? [];
+  const doMes = todas.filter((d) => d.mes === mes).sort((a, b) => b.valor - a.valor);
+  const total = doMes.reduce((t, d) => t + d.valor, 0);
+  const totalAnterior = todas.filter((d) => d.mes === anterior).reduce((t, d) => t + d.valor, 0);
+  const variacao = totalAnterior ? ((total - totalAnterior) / Math.abs(totalAnterior)) * 100 : null;
+  const evolucao = [...recentes].reverse().map((m) => ({
+    rotulo: mesCurto(m), valor: todas.filter((d) => d.mes === m).reduce((t, d) => t + d.valor, 0),
+  }));
+  const mercado = mercadoQ.data ?? [];
+
+  return (
+    <>
+      <div className="cards">
+        <Card destaque rotulo="Total da casa no mês" valor={reais(total)} nota="Soma das despesas da coluna B" />
+        <Card rotulo="Despesas informadas" valor={String(doMes.length)} nota="Itens com valor" />
+        <Card rotulo="Maior despesa" valor={doMes.length ? reais(doMes[0].valor) : "--"} nota={doMes[0]?.descricao ?? "Sem despesas"} />
+        <Card rotulo="Variação no mês" valor={variacao === null ? "--" : variacao.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%"} nota="Comparação com o mês anterior" />
+      </div>
+      <div className="columns">
+        <section className="panel"><h2>Distribuição dos gastos</h2><Barras itens={doMes.map((d) => ({ rotulo: d.descricao, valor: d.valor }))} /></section>
+        <section className="panel"><h2>Evolução da casa</h2><Barras itens={evolucao} /></section>
+      </div>
+      <section className="panel">
+        <h2>Detalhamento de {mesLongo(mes)}</h2>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>Despesa</th><th className="amount">Valor</th></tr></thead>
+            <tbody>
+              {doMes.map((d) => <tr key={d.ordem}><td>{d.descricao}</td><td className="amount">{reais(d.valor)}</td></tr>)}
+              {!doMes.length && <tr><td colSpan={2} className="muted">Nenhuma despesa preenchida neste mês.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {mercado.length > 0 && (
+        <section className="panel">
+          <h2>Compras de mercado</h2>
+          <div className="table-wrap">
+            <table>
+              <thead><tr><th>Data</th><th>Onde</th><th className="amount">Valor</th></tr></thead>
+              <tbody>
+                {mercado.map((m) => (
+                  <tr key={m.ordem}><td>{m.data ? m.data.split("-").reverse().join("/") : "-"}</td><td>{m.local ?? "-"}</td><td className="amount">{reais(m.valor)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+// ===== Componentes =====
+function Card({ rotulo, valor, nota, destaque }: { rotulo: string; valor: string; nota?: string; destaque?: boolean }) {
+  return (
+    <div className={destaque ? "card featured" : "card"}>
+      <span>{rotulo}</span>
+      <strong>{valor}</strong>
+      {nota && <small>{nota}</small>}
+    </div>
+  );
+}
+
+function Valor({ c }: { c: number }) {
+  return <td className={c < 0 ? "amount negative" : "amount"}>{reais(c)}</td>;
+}
+
+function Barras({ itens }: { itens: { rotulo: string; valor: number }[] }) {
+  const maximo = Math.max(1, ...itens.map((i) => Math.abs(i.valor)));
+  return (
+    <div>
+      {itens.map((i, k) => (
+        <div className="bar-row" key={k}>
+          <span>{i.rotulo}</span>
+          <div className="track" aria-hidden="true"><div className="bar" style={{ width: `${(Math.abs(i.valor) / maximo) * 100}%` }} /></div>
+          <span className="bar-value">{reais(i.valor)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Erro({ texto }: { texto: string }) {
+  return <p className="notice" data-error="true" role="alert">Não foi possível carregar os dados: {texto}</p>;
+}

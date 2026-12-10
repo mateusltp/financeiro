@@ -93,3 +93,18 @@ td small { display: block; color: #748194; font-size: 11px; margin-top: 5px; }
   .cards { gap: 10px; }
   .card strong { font-size: 23px; }
 }
+
+/* Casa: abas, barras e totais (de legacy/Index.html) */
+.subtabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
+.subtabs a { padding: 8px 14px; border-radius: 999px; border: 1px solid #d5dfe6; background: white; color: inherit; text-decoration: none; font-weight: 650; font-size: 14px; }
+.subtabs a.active { background: #e7f5ef; color: #087259; border-color: #087259; }
+.cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.columns { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.bar-row { display: grid; grid-template-columns: minmax(70px, 1fr) 2fr 115px; gap: 12px; align-items: center; margin: 17px 0; font-size: 12px; }
+.bar-row span { overflow-wrap: anywhere; }
+.track { height: 9px; background: #edf2f5; border-radius: 8px; overflow: hidden; }
+.bar { height: 100%; background: #30a78a; border-radius: 8px; }
+.bar-value { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+tr.total td { font-weight: 700; border-top: 2px solid #d6dee6; }
+@media (max-width: 1100px) { .columns { grid-template-columns: 1fr; gap: 0; } .cards.three { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 700px) { .bar-row { grid-template-columns: 70px 1fr 100px; gap: 7px; } }
