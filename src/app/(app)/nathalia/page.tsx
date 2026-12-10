@@ -1,5 +1,17 @@
-import { EmConstrucao } from "../em-construcao";
+import { Suspense } from "react";
+import { Painel } from "./painel";
 
-export default function NathaliaPage() {
-  return <EmConstrucao title="Olá, Nathalia" description="Seus gastos, suas escolhas e um plano para cada semana." />;
+export default function NathaliaPage({ searchParams }: PageProps<"/nathalia">) {
+  return (
+    <>
+      <header className="page-header">
+        <div className="eyebrow">Seu dinheiro, com clareza</div>
+        <h1>Olá, Nathalia</h1>
+        <p className="muted">Seus gastos, suas escolhas e um plano para cada semana.</p>
+      </header>
+      <Suspense fallback={<p className="muted">Carregando gastos e planejamento...</p>}>
+        <Painel searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
 }

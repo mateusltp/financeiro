@@ -1,0 +1,125 @@
+// Planejamento semanal da Nathalia. Porte de invoicePlan_ e invoiceHistory_ (legacy/Codigo.gs).
+//
+// Orçamento do mês = salário - guardado - fatura inicial - casa, dividido pelas segundas-feiras do mês.
+// Mudanças posteriores na fatura saem só da semana em que aconteceram.
+// Gastos lançados pelo app saem da semana ou são divididos, conforme o desconto escolhido.
+import { segundasDoMes, somarDias } from "@/lib/datas";
+
+export type Resumo = {
+  salario: number | null;
+  guardado: number | null;
+  fatura_atual: number | null;
+  despesas_casa: number | null;
+};
+// Registros do histórico da fatura atual do mês, em ordem.
+// gasto = parte da mudança que veio de um gasto lançado no app.
+export type RegistroFatura = { data: string; valor_novo: number; gasto: number };
+export type GastoLancado = { data: string; parcela: number; desconto: "semana" | "dividir" };
+
+export type Semana = {
+  inicio: string;
+  fim: string;
+  cota: number;
+  saldoAnterior: number;
+  ajuste: number;
+  saldo: number;
+  atual: boolean;
+};
+
+export type Plano =
+  | { ok: false; aviso: string }
+  | {
+      ok: true;
+      semanas: Semana[];
+      orcamento: number;
+      composicao: { salario: number; guardado: number; faturaInicial: number; casa: number };
+    };
+
+export function planoSemanal(
+  mes: string, hoje: string, resumo: Resumo, historico: RegistroFatura[], gastos: GastoLancado[],
+): Plano {
+  const { salario, guardado, fatura_atual, despesas_casa } = resumo;
+  if (salario === null || guardado === null || fatura_atual === null || despesas_casa === null) {
+    return { ok: false, aviso: `Preencha os quatro valores de ${mes} no Resumo da planilha e atualize os dados.` };
+  }
+  const segundas = segundasDoMes(mes);
+  const ultimoDia = somarDias(segundas[segundas.length - 1], 6);
+
+  // O app antigo gravava o valor atual no histórico ao abrir a tela, se tivesse mudado.
+  // Aqui isso é só considerado no cálculo, sem gravar.
+  const registros = [...historico];
+  const ultimo = registros[registros.length - 1];
+  if (hoje <= ultimoDia && (!ultimo || ultimo.valor_novo !== fatura_atual)) {
+    registros.push({ data: hoje, valor_novo: fatura_atual, gasto: 0 });
+  }
+
+  // Tira dos valores da fatura o que veio de gastos lançados no app (esses entram pela lista de gastos).
+  let lancado = 0;
+  const ajustado = registros.map((r) => {
+    lancado += r.gasto;
+    return { data: r.data, valor: r.valor_novo - lancado };
+  });
+
+  let base = ajustado.length ? ajustado[0].valor : fatura_atual;
+  ajustado.forEach((r) => { if (r.data < segundas[0]) base = r.valor; });
+
+  const semanaDe = (data: string) => {
+    let i = 0;
+    segundas.forEach((s, k) => { if (data >= s) i = k; });
+    return i;
+  };
+
+  const ajustes = segundas.map(() => 0);
+  let anterior = base;
+  ajustado.forEach((r) => {
+    if (r.data < segundas[0]) return;
+    ajustes[semanaDe(r.data)] += r.valor - anterior;
+    anterior = r.valor;
+  });
+
+  gastos.forEach((g) => {
+    const inicio = semanaDe(g.data);
+    const partes = g.desconto === "dividir" ? segundas.length - inicio : 1;
+    for (let i = 0; i < partes; i++) {
+      ajustes[inicio + i] += Math.floor(g.parcela / partes) + (i < g.parcela % partes ? 1 : 0);
+    }
+  });
+
+  const orcamento = salario - guardado - base - despesas_casa;
+  const n = segundas.length;
+  const sobra = ((orcamento % n) + n) % n;
+  let saldo = 0;
+  const semanas = segundas.map((inicio, i) => {
+    const cota = Math.floor(orcamento / n) + (i < sobra ? 1 : 0);
+    const saldoAnterior = saldo;
+    saldo = cota + saldoAnterior - ajustes[i];
+    const fim = somarDias(inicio, 6);
+    return { inicio, fim, cota, saldoAnterior, ajuste: ajustes[i], saldo, atual: inicio <= hoje && fim >= hoje };
+  });
+
+  return {
+    ok: true, semanas, orcamento,
+    composicao: { salario, guardado, faturaInicial: base, casa: despesas_casa },
+  };
+}
+
+// Parcelas que continuam na próxima fatura (a última, como 5/5, fica de fora),
+// só do cartão da Nathalia, mais os parcelados lançados no app. Porte de loadNathInstallments.
+export function parcelasProximoMes(
+  itensFatura: { tipo: string; titular: string; parcela: string | null; valor: number }[],
+  gastos: { total: number; parcelas: number }[],
+): number {
+  const doApp = gastos.filter((g) => g.parcelas > 1).reduce((t, g) => t + Math.floor(g.total / g.parcelas), 0);
+  const daFatura = itensFatura
+    .filter((i) => {
+      if (i.tipo !== "compra" || !i.parcela) return false;
+      const [paga, total] = i.parcela.split("/").map(Number);
+      return paga < total && normalizar(i.titular).startsWith("nathalia");
+    })
+    .reduce((t, i) => t + i.valor, 0);
+  return doApp + daFatura;
+}
+
+function normalizar(t: string) {
+  return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+}

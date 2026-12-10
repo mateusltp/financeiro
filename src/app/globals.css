@@ -54,3 +54,42 @@ main { margin-left: 232px; max-width: 1720px; padding: 36px; }
   main { margin: 0; padding: 22px 16px 100px; }
   h1 { font-size: 28px; }
 }
+
+/* Cartões, formulários e tabelas (de legacy/Index.html) */
+label { display: grid; gap: 7px; font-size: 13px; font-weight: 600; min-width: 0; }
+.actions, .fields { display: flex; gap: 14px; align-items: end; flex-wrap: wrap; }
+.actions { margin: 0 0 16px; }
+.fields { margin: 18px 0; }
+.fields input { min-width: 130px; max-width: 100%; }
+.cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 20px 0; }
+.cards.five { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.card { border: 1px solid #e2e8ef; border-radius: 15px; background: white; padding: 22px; min-width: 0; }
+.cards.five .card { padding: 16px; }
+.card.featured { background: #087c66; color: white; border-color: #087c66; }
+.card span { font-size: 12px; color: #748194; }
+.card.featured span, .card.featured small { color: #c9e8dd; }
+.card strong { display: block; font-size: 27px; margin: 14px 0 8px; letter-spacing: -.7px; overflow-wrap: anywhere; }
+.cards.five .card strong { font-size: 21px; }
+.card small { display: block; font-size: 11px; color: #748194; line-height: 1.5; }
+.table-wrap { overflow-x: auto; max-width: 100%; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { font-size: 11px; color: #748194; font-weight: 650; text-align: left; background: #f8fafc; }
+td, th { padding: 14px 12px; border-bottom: 1px solid #edf1f5; vertical-align: top; }
+.amount { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.negative { color: #b84640; }
+.current-week { background: #edf8f2; }
+.week-label { white-space: nowrap; min-width: 140px; }
+td small { display: block; color: #748194; font-size: 11px; margin-top: 5px; }
+.progress { position: relative; width: 110px; height: 20px; background: #edf2f5; border-radius: 8px; overflow: hidden; }
+.progress div { height: 100%; background: #7fd3b8; }
+.progress span { position: absolute; inset: 0; text-align: center; line-height: 20px; font-size: 11px; font-weight: 700; color: #103c30; }
+@media (max-width: 1100px) {
+  main { padding: 24px; }
+  .cards, .cards.five { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 700px) {
+  main { padding: 22px 16px 100px; }
+  .panel, .card { padding: 17px; }
+  .cards { gap: 10px; }
+  .card strong { font-size: 23px; }
+}
