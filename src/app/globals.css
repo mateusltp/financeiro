@@ -129,3 +129,9 @@ details li { margin: 4px 0; }
 .chat-msg { max-width: 85%; padding: 10px 14px; border-radius: 14px; background: #f1f4f7; line-height: 1.4; font-size: 13px; }
 .chat-msg.eu { align-self: flex-end; background: #e7f5ef; color: #087259; }
 .chat-msg .actions { margin-top: 8px; display: flex; gap: 8px; }
+
+/* Login com e-mail e senha */
+.login-senha { display: grid; gap: 10px; margin-top: 18px; text-align: left; }
+.login-senha p { text-align: center; margin: 0; }
+.login-senha label { display: grid; gap: 4px; font-size: 12px; color: #677789; }
+.login-senha input { width: 100%; }

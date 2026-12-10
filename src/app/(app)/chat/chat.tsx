@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { reais } from "@/lib/dinheiro";
+import { hojeSP } from "@/lib/datas";
 
 type Msg = {
   id: number;
@@ -14,7 +15,8 @@ type Msg = {
 
 // Chat de lançamentos: o Gemini lê a frase, a tela mostra o que entendeu
 // e só soma na fatura atual depois de "Confirmar" (só compras à vista).
-export function ChatGastos({ mes }: { mes: string }) {
+// Sempre no mês atual (fuso de São Paulo), calculado na hora de lançar.
+export function ChatGastos() {
   const router = useRouter();
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [texto, setTexto] = useState("");
@@ -57,7 +59,7 @@ export function ChatGastos({ mes }: { mes: string }) {
     const g = m.gasto;
     mudar(m.id, { gasto: { ...g, estado: "gravando" } });
     const { error } = await createClient().rpc("lancar_gasto_cartao", {
-      p_mes: mes, p_descricao: g.descricao, p_total: g.valor, p_parcelas: 1, p_desconto: "semana", p_origem: "chat",
+      p_mes: hojeSP().slice(0, 7), p_descricao: g.descricao, p_total: g.valor, p_parcelas: 1, p_desconto: "semana", p_origem: "chat",
     });
     if (error) {
       mudar(m.id, { texto: `${error.message} Somar na fatura atual?`, gasto: { ...g, estado: "pergunta" } });
@@ -69,7 +71,6 @@ export function ChatGastos({ mes }: { mes: string }) {
 
   return (
     <div className="panel">
-      <h2>Chat de lançamentos</h2>
       <span className="muted">Escreva o gasto em uma frase. Só compras à vista: o valor é somado na fatura atual e sai da semana atual.</span>
       {msgs.length > 0 && (
         <div className="chat-log" ref={log} aria-live="polite">

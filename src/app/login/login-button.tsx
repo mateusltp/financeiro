@@ -5,7 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 const ERRORS: Record<string, string> = {
-  "nao-autorizado": "Esta conta Google não tem acesso ao app. Entre com a conta do Mateus ou da Nathalia.",
+  "nao-autorizado": "Esta conta não tem acesso ao app. Entre com a conta do Mateus ou da Nathalia.",
+  "senha-invalida": "E-mail ou senha incorretos.",
   "falha-login": "Não foi possível concluir o login. Tente de novo.",
   "sem-codigo": "O Google não devolveu o código de login. Tente de novo.",
 };
@@ -38,6 +39,18 @@ export function LoginButton() {
       <button type="button" className="primary" onClick={signIn} disabled={busy}>
         {busy ? "Abrindo o Google..." : "Entrar com Google"}
       </button>
+      <form action="/auth/entrar" method="post" className="login-senha">
+        <p className="muted">ou entre com e-mail e senha</p>
+        <label>
+          E-mail
+          <input name="email" type="email" autoComplete="username" required />
+        </label>
+        <label>
+          Senha
+          <input name="senha" type="password" autoComplete="current-password" required />
+        </label>
+        <button type="submit">Entrar</button>
+      </form>
       {error && (
         <p className="notice" data-error="true" role="alert">
           {error}
