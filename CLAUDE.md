@@ -1,0 +1,53 @@
+# Financeiro: contexto do projeto
+
+Responda sempre em português do Brasil. Dono: Mateus. A Nathalia também usa o app. É um app financeiro pessoal e do casal.
+
+## Objetivo
+Migrar o app "Financeiro", hoje em Google Apps Script com Google Planilhas como banco, para:
+- **Next.js (App Router, TypeScript)** hospedado na **Vercel**
+- **Supabase** (Postgres + login com Google) como banco
+- Código neste repositório privado do GitHub (`financeiro`), com deploy automático a cada push
+
+Motivos: o Apps Script ficou lento (cada tela abre planilhas), exige gerar versão para publicar e não tem Git.
+
+## Origem (app atual)
+Projeto Apps Script, copiado para a pasta `legacy/`:
+- `legacy/Codigo.gs`: servidor (funções chamadas pelo navegador via `google.script.run`)
+- `legacy/Index.html`: tela inteira (HTML, CSS e JS em um arquivo)
+- `legacy/appsscript.json`: manifesto (ainda não copiado)
+
+Leia esses arquivos antes de desenhar qualquer coisa. Eles são a especificação do comportamento.
+
+## Telas e funções do app atual
+**Casa**: lê a planilha de contas de casa (arquivo .xlsx histórico), aba `Casa`, blocos por mês. O cabeçalho do bloco é uma data formatada como `mmmm/d`, exibida como "janeiro/27" (o número do dia faz papel de ano). Tem 3 visões:
+- *Consolidado*: Casa Mateus, Casa Nathalia, Cartão, Gastos do ano e o total que a Nathalia paga (linha "Pix"). A linha rotulada "Cartão" no topo guarda na verdade o valor da Casa; a do Cartão fica em branco. Por isso identifique as linhas pela posição.
+- *Gastos do casal* (abas `Gastos 2026` e `Gastos 2027`): (1) compras divididas por 2; (2) gastos da Nathalia no cartão do Mateus, ela paga 100%; (3) gastos no cartão da Nathalia divididos, subtrai-se metade do total. Total = 1 + 2 − metade do 3. A aba 2026 tem formato antigo (extras positivos = 100% dela, negativos = já divididos).
+- *Despesas da casa*: ranking e detalhamento do mês.
+
+**Nathalia** (guia padrão ao abrir): cartões de salário, guardado, fatura atual, despesas da casa + compras conjuntas, parcelas do mês seguinte; planejamento por semana; lançamentos; "Adicionar gasto no cartão" (à vista ou parcelado, dividindo nas semanas do mês ou só na semana atual; apagável); "Atualizar fatura atual" manual com histórico; **chat com Gemini** que lê uma frase ("gastei 180 no posto"), mostra o que entendeu e só soma na fatura atual depois de confirmar (só à vista).
+
+**Fatura**: importa PDF da fatura do cartão (leitura no navegador com PDF.js), com filtros, painel de parcelas pendentes com barra de progresso e proteção contra importar o mesmo PDF duas vezes.
+
+## Regras de negócio importantes
+- Dinheiro sempre em **centavos inteiros**, nunca float.
+- A fatura atual só pode ser alterada no mês corrente; cada mudança grava o histórico (valor anterior, novo, diferença).
+- Fatura atual vira fórmula = não sobrescrever.
+- O upload de planilha (.xlsx) alimentando o banco é uma etapa futura: chave única por linha, prévia antes de gravar, não apagar lançamentos feitos pelo app.
+
+## Plano de migração (nesta ordem)
+1. Esqueleto Next.js + login Google (Mateus e Nathalia) + deploy na Vercel.
+2. Tabelas no Supabase e importação dos dados atuais (as planilhas serão exportadas em .xlsx pelo Mateus).
+3. Telas: Nathalia, depois Casa, depois Fatura.
+4. Chat Gemini e upload de planilha.
+5. Rodar os dois apps lado a lado alguns dias antes de desligar o Apps Script.
+
+## Ambiente
+- Computador de trabalho do Mateus, sem permissão de instalar programas. Node.js portátil em `C:\Users\moes\Downloads\node-v26.15.0-win-x64\node-v26.15.0-win-x64`. A cada terminal novo (Command Prompt): `set PATH=<essa pasta>;%PATH%`. Se alguma biblioteca reclamar do Node 26, trocar por LTS.
+- Git e VS Code já instalados. Contas: GitHub, Supabase (plano gratuito) e Vercel.
+
+## Regras de trabalho
+- **Segredos** (chave do Gemini, chaves do Supabase) só em `.env.local` e nas variáveis da Vercel. Nunca no código, nunca no chat. `.env*` no `.gitignore`.
+- A chave do Gemini fica só no servidor. Modelo atual: `gemini-flash-lite-latest` (o `gemini-flash-latest` deu muita fila).
+- Nunca publique, faça deploy, apague dados ou rode comandos destrutivos sem pedir antes.
+- Antes de gravar no banco algo vindo de IA ou de upload, mostre uma prévia e peça confirmação.
+- Teste localmente (`npm run dev`) antes de pedir para publicar.
