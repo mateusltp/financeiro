@@ -46,9 +46,11 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     <>
       <SeletorMes mes={mes} />
 
-      <div className="cards five" aria-label="Resumo financeiro">
+      {/* Salário e guardado saíram da tela por enquanto; para voltar, descomente e troque "three" por "five".
         <Card rotulo="Salário" valor={reais(resumo.salario)} />
         <Card rotulo="Quanto está sendo guardado" valor={reais(resumo.guardado)} />
+      */}
+      <div className="cards three" aria-label="Resumo financeiro">
         <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)}
           acao={mes === hoje.slice(0, 7) ? <AtualizarFatura mes={mes} /> : undefined} />
         <Card rotulo="Despesas de casa" valor={reais(resumo.despesas_casa)} />

@@ -26,9 +26,13 @@ export async function PainelCasa({ searchParams }: { searchParams: Promise<Recor
   const meses = (mesesQ.data ?? []).map((m) => m.mes as string);
   if (!meses.length) return <p className="notice">Nenhum mês da aba Casa no banco ainda.</p>;
 
+  // Abre no mês seguinte ao vigente: as compras de agora caem nas contas do mês que vem.
   const atual = hojeSP().slice(0, 7);
+  const seguinte = somarMeses(atual, 1);
   const pedido = typeof params.mes === "string" ? params.mes : "";
-  const mes = meses.includes(pedido) ? pedido : meses.includes(atual) ? atual : meses[0];
+  const mes = meses.includes(pedido) ? pedido
+    : meses.includes(seguinte) ? seguinte
+    : meses.includes(atual) ? atual : meses[0];
   const visao: Visao = VISOES.some((v) => v.chave === params.visao) ? (params.visao as Visao) : "consolidado";
 
   const link = (v: Visao) => `/casa?mes=${mes}&visao=${v}`;
