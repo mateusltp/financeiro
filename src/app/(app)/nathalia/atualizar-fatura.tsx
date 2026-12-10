@@ -1,62 +1,67 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { lerValor, reais } from "@/lib/dinheiro";
 
-// "Atualizar fatura atual": a Nathalia informa o valor que aparece no app do banco.
-// Pede um segundo clique para confirmar, como no app antigo.
+// Botão "Atualizar" no cartão Fatura atual: abre uma modal pequena com o valor.
+// A Nathalia informa o valor que aparece no app do banco; salvar substitui a fatura do mês.
 export function AtualizarFatura({ mes }: { mes: string }) {
   const router = useRouter();
+  const modal = useRef<HTMLDialogElement>(null);
   const [texto, setTexto] = useState("");
-  const [pendente, setPendente] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const [msg, setMsg] = useState<{ texto: string; erro?: boolean } | null>(null);
+  const [erro, setErro] = useState("");
 
-  async function enviar() {
+  function abrir() {
+    setTexto("");
+    setErro("");
+    modal.current?.showModal();
+  }
+
+  async function salvar(e: React.FormEvent) {
+    e.preventDefault();
     const valor = lerValor(texto);
     if (valor === null) {
-      setMsg({ texto: "Informe um valor válido, por exemplo 4.130,00.", erro: true });
-      return;
-    }
-    if (pendente !== valor) {
-      setPendente(valor);
-      setMsg({ texto: "Clique de novo para confirmar a nova fatura atual." });
+      setErro("Informe um valor válido, por exemplo 4.130,00.");
       return;
     }
     setOcupado(true);
-    setMsg({ texto: "Atualizando..." });
-    const { data, error } = await createClient().rpc("atualizar_fatura_atual", { p_mes: mes, p_valor: valor });
+    setErro("");
+    const { error } = await createClient().rpc("atualizar_fatura_atual", { p_mes: mes, p_valor: valor });
     setOcupado(false);
     if (error) {
-      setMsg({ texto: error.message, erro: true });
+      setErro(error.message);
       return;
     }
-    const r = (data as { antes: number; depois: number }[])[0];
-    setTexto("");
-    setPendente(null);
-    setMsg({ texto: `Fatura atual agora em ${reais(r.depois)} (antes ${reais(r.antes)}).` });
+    modal.current?.close();
     router.refresh();
   }
 
+  const valor = lerValor(texto);
   return (
-    <div className="panel">
-      <h2>Atualizar fatura atual</h2>
-      <span className="muted">Informe o valor que aparece hoje no app do banco. A diferença fica registrada no histórico.</span>
-      <div className="fields">
-        <label>
-          Valor da fatura agora
-          <input
-            inputMode="decimal" placeholder="4.130,00" autoComplete="off" value={texto}
-            onChange={(e) => { setTexto(e.target.value); setPendente(null); }}
-          />
-        </label>
-        <button type="button" className="primary" onClick={enviar} disabled={ocupado}>
-          {pendente !== null ? `Confirmar ${reais(pendente)}?` : "Atualizar fatura"}
-        </button>
-      </div>
-      {msg && <p className="notice" data-error={msg.erro ? "true" : undefined} role="status">{msg.texto}</p>}
-    </div>
+    <>
+      <button type="button" className="card-acao" onClick={abrir}>Atualizar</button>
+      <dialog ref={modal} className="modal" aria-labelledby="titulo-atualizar-fatura">
+        <form onSubmit={salvar}>
+          <h2 id="titulo-atualizar-fatura">Atualizar fatura atual</h2>
+          <label>
+            Valor que aparece hoje no app do banco
+            <input
+              inputMode="decimal" placeholder="4.130,00" autoComplete="off" autoFocus value={texto}
+              onChange={(e) => { setTexto(e.target.value); setErro(""); }}
+            />
+          </label>
+          {erro && <p className="notice" data-error="true" role="alert">{erro}</p>}
+          <div className="actions">
+            <button type="button" onClick={() => modal.current?.close()} disabled={ocupado}>Cancelar</button>
+            <button type="submit" className="primary" disabled={ocupado}>
+              {ocupado ? "Salvando..." : valor !== null ? `Salvar ${reais(valor)}` : "Salvar"}
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </>
   );
 }

@@ -114,10 +114,17 @@ async function GastosCasal({ mes }: { mes: string }) {
   const difere = mesQ.data.total_planilha !== null && Math.abs(total - mesQ.data.total_planilha) > 2;
   return (
     <>
-      <p className="muted">Origem: aba {mesQ.data.aba} da planilha, {mesLongo(mes)}.</p>
+      <div className="cards">
+        <Card destaque rotulo="Total gastos do casal" valor={reais(total)} nota="Subtotal 1 + 2 − metade do 3" />
+      </div>
+      {difere && <p className="notice">A soma dos subtotais difere do total da planilha ({reais(mesQ.data.total_planilha)}).</p>}
+      <p className="muted">Origem: aba {mesQ.data.aba} da planilha, {mesLongo(mes)}. Clique numa modalidade para ver os lançamentos.</p>
       {secoes.map((s, i) => (
-        <section className="panel" key={s.chave}>
-          <h2>{i + 1}. {s.titulo}</h2>
+        <details className="panel secao" key={s.chave}>
+          <summary>
+            <span className="secao-titulo">{i + 1}. {s.titulo}</span>
+            <strong className={s.subtotal < 0 ? "negative" : undefined}>{reais(s.subtotal)}</strong>
+          </summary>
           <span className="muted">{s.nota}</span>
           <div className="table-wrap">
             <table>
@@ -132,12 +139,8 @@ async function GastosCasal({ mes }: { mes: string }) {
               </tbody>
             </table>
           </div>
-        </section>
+        </details>
       ))}
-      <div className="cards">
-        <Card destaque rotulo="Total gastos do casal" valor={reais(total)} nota="Subtotal 1 + 2 − metade do 3" />
-      </div>
-      {difere && <p className="notice">A soma dos subtotais difere do total da planilha ({reais(mesQ.data.total_planilha)}).</p>}
     </>
   );
 }

@@ -49,23 +49,20 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
       <div className="cards five" aria-label="Resumo financeiro">
         <Card rotulo="Salário" valor={reais(resumo.salario)} />
         <Card rotulo="Quanto está sendo guardado" valor={reais(resumo.guardado)} />
-        <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)} />
+        <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)}
+          acao={mes === hoje.slice(0, 7) ? <AtualizarFatura mes={mes} /> : undefined} />
         <Card rotulo="Despesas de casa" valor={reais(resumo.despesas_casa)} />
         <Card rotulo="Parcelas do próximo mês" valor={reais(parcelas)} nota={notaParcelas} />
       </div>
 
       {!plano.ok ? (
-        <>
-          <AtualizarFatura mes={mes} />
-          <p className="notice">{plano.aviso}</p>
-        </>
+        <p className="notice">{plano.aviso}</p>
       ) : (
         <>
           <div className="cards">
             <Card destaque rotulo="Disponível na semana atual" valor={semanaAtual ? reais(semanaAtual.saldo) : "--"}
               nota={semanaAtual ? `${dataBR(semanaAtual.inicio)} a ${dataBR(semanaAtual.fim)}` : "Semana atual fora deste mês"} />
             <Card rotulo="Orçamento do mês" valor={reais(plano.orcamento)} nota="Salário − guardado − fatura inicial − casa" />
-            <AtualizarFatura mes={mes} />
           </div>
 
           <section className="panel">
@@ -110,10 +107,13 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   );
 }
 
-function Card({ rotulo, valor, nota, destaque }: { rotulo: string; valor: string; nota?: string; destaque?: boolean }) {
+function Card({ rotulo, valor, nota, destaque, acao }: {
+  rotulo: string; valor: string; nota?: string; destaque?: boolean; acao?: React.ReactNode;
+}) {
   return (
     <div className={destaque ? "card featured" : "card"}>
       <span>{rotulo}</span>
+      {acao}
       <strong>{valor}</strong>
       {nota && <small>{nota}</small>}
     </div>

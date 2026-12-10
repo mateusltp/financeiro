@@ -20,7 +20,8 @@ const TIPOS: Record<string, string> = { compra: "Compra", estorno: "Estorno", pa
 // Filtros e visões da fatura escolhida. Regras de legacy/Index.html (renderInvoices, renderPending).
 export function Lancamentos({ mes, faturas, itens }: { mes: string; faturas: Fatura[]; itens: ItemFatura[] }) {
   const router = useRouter();
-  const [cartao, setCartao] = useState("");
+  // A tela sempre abre no cartão da Nathalia (se a fatura tiver um).
+  const [cartao, setCartao] = useState(() => itens.find((i) => /nathalia/i.test(i.titular))?.cartao ?? "");
   const [cat, setCat] = useState("");
   const [tipo, setTipo] = useState("");
   const [parcelado, setParcelado] = useState("");
