@@ -34,6 +34,16 @@ Leia esses arquivos antes de desenhar qualquer coisa. Eles são a especificaçã
 - Fatura atual vira fórmula = não sobrescrever.
 - O upload de planilha (.xlsx) alimentando o banco é uma etapa futura: chave única por linha, prévia antes de gravar, não apagar lançamentos feitos pelo app.
 
+## Decisões sobre os dados (2026-12-10)
+- **O app lê e grava só no Supabase.** As planilhas não são mais lidas a cada tela.
+- **O Mateus continua preenchendo a planilha dele.** O app é a parte visual, principalmente para a Nathalia.
+- **O banco é atualizado por upload de .xlsx** numa tela "Atualizar dados" (só o Mateus): o arquivo é lido no navegador, comparado com o banco e mostrado em prévia (novo, alterado, removido) antes de gravar. Subir o mesmo arquivo duas vezes não duplica nada.
+- **Dono de cada dado:**
+  - *Vem da planilha (o upload atualiza):* aba `Casa`, abas `Gastos AAAA`, `Resumo` (salário, guardado, despesas da casa, fatura atual).
+  - *Nasce no app (o upload nunca apaga):* gastos no cartão lançados pela Nathalia, lançamentos do chat Gemini, histórico da fatura atual, faturas importadas do PDF.
+- **Fatura atual: a planilha sempre manda.** No upload, o valor do `Resumo` substitui o valor do app, inclusive no mês corrente. Toda troca grava o histórico (anterior, novo, diferença), e a prévia avisa quanto do que foi lançado no app será substituído.
+- Alternativa adiada: botão "Sincronizar" lendo a planilha do Google direto pela API (exige conta de serviço). Pode substituir o upload depois sem refazer o resto.
+
 ## Plano de migração (nesta ordem)
 1. Esqueleto Next.js + login Google (Mateus e Nathalia) + deploy na Vercel.
 2. Tabelas no Supabase e importação dos dados atuais (as planilhas serão exportadas em .xlsx pelo Mateus).
