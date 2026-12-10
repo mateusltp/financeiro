@@ -54,16 +54,18 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
         <Card rotulo="Parcelas do próximo mês" valor={reais(parcelas)} nota={notaParcelas} />
       </div>
 
-      <AtualizarFatura mes={mes} />
-
       {!plano.ok ? (
-        <p className="notice">{plano.aviso}</p>
+        <>
+          <AtualizarFatura mes={mes} />
+          <p className="notice">{plano.aviso}</p>
+        </>
       ) : (
         <>
           <div className="cards">
             <Card destaque rotulo="Disponível na semana atual" valor={semanaAtual ? reais(semanaAtual.saldo) : "--"}
               nota={semanaAtual ? `${dataBR(semanaAtual.inicio)} a ${dataBR(semanaAtual.fim)}` : "Semana atual fora deste mês"} />
             <Card rotulo="Orçamento do mês" valor={reais(plano.orcamento)} nota="Salário − guardado − fatura inicial − casa" />
+            <AtualizarFatura mes={mes} />
           </div>
 
           <section className="panel">
