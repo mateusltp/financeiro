@@ -20,7 +20,7 @@ const metade = (c: number) => Math.round(Math.abs(c) / 2) * Math.sign(c);
 const soma = (itens: { valor: number }[]) => itens.reduce((t, i) => t + i.valor, 0);
 
 const TITULOS = {
-  compras: { titulo: "Compras divididas por 2", nota: "Compras feitas e divididas por 2" },
+  compras: { titulo: "Compras divididas por 2", nota: "" },
   cartaoMateus: { titulo: "Gastos da Nathalia no cartão do Mateus", nota: "Ela paga 100%" },
   cartaoNathalia: { titulo: "Gastos no cartão da Nathalia", nota: "Dividido com ela: subtrai-se metade do total" },
 };

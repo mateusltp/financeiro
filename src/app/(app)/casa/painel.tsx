@@ -119,17 +119,17 @@ async function GastosCasal({ mes }: { mes: string }) {
   return (
     <>
       <div className="cards">
-        <Card destaque rotulo="Total gastos do casal" valor={reais(total)} nota="Subtotal 1 + 2 − metade do 3" />
+        <Card destaque rotulo="Total gastos do casal" valor={reais(total)} nota="Compras ÷ 2 + cartão do Mateus − metade do cartão da Nathalia" />
       </div>
       {difere && <p className="notice">A soma dos subtotais difere do total da planilha ({reais(mesQ.data.total_planilha)}).</p>}
       <p className="muted">Origem: aba {mesQ.data.aba} da planilha, {mesLongo(mes)}. Clique numa modalidade para ver os lançamentos.</p>
       {secoes.map((s, i) => (
         <details className="panel secao" key={s.chave}>
           <summary>
-            <span className="secao-titulo">{i + 1}. {s.titulo}</span>
+            <span className="secao-titulo">{s.titulo}</span>
             <strong className={s.subtotal < 0 ? "negative" : undefined}>{reais(s.subtotal)}</strong>
           </summary>
-          <span className="muted">{s.nota}</span>
+          {s.nota && <span className="muted">{s.nota}</span>}
           <div className="table-wrap">
             <table>
               <thead>
@@ -139,7 +139,7 @@ async function GastosCasal({ mes }: { mes: string }) {
                 {s.itens.length ? s.itens.map((it, k) => (
                   <tr key={k}><td>{it.nome}</td><td className="amount">{reais(it.valor)}</td><Valor c={it.parte} /></tr>
                 )) : <tr><td>Sem lançamentos neste mês</td><td className="amount">-</td><td className="amount">-</td></tr>}
-                <tr className="total"><td>Subtotal {i + 1}</td><td className="amount">{reais(s.bruto)}</td><Valor c={s.subtotal} /></tr>
+                <tr className="total"><td>Subtotal</td><td className="amount">{reais(s.bruto)}</td><Valor c={s.subtotal} /></tr>
               </tbody>
             </table>
           </div>
