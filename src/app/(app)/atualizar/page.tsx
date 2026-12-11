@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { AtualizarDados } from "./atualizar-dados";
+import { SincronizarAgora } from "./sincronizar-agora";
 
 export default function AtualizarPage() {
   return (
@@ -27,5 +28,10 @@ async function SoMateus() {
   if (data?.papel !== "mateus") {
     return <p className="notice">Só o Mateus atualiza os dados da planilha.</p>;
   }
-  return <AtualizarDados />;
+  return (
+    <>
+      <SincronizarAgora />
+      <AtualizarDados />
+    </>
+  );
 }
