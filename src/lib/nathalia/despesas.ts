@@ -35,3 +35,30 @@ export async function despesasDaPlanilha(supabase: SupabaseClient, mes: string):
     .reduce((t, l) => t + Number(l.valor ?? 0), 0);
   return { total: casa + compras + extras, casa, compras, extras, mesPlanilha };
 }
+
+// Valor que vale para o mês: o da planilha ou, sem bloco, o digitado no resumo_mes.
+export async function despesasDoMes(supabase: SupabaseClient, mes: string): Promise<number | null> {
+  const calculado = await despesasDaPlanilha(supabase, mes);
+  if (calculado) return calculado.total;
+  const { data } = await supabase.from("resumo_mes").select("despesas_casa").eq("mes", mes).maybeSingle();
+  return data?.despesas_casa == null ? null : Number(data.despesas_casa);
+}
+
+// Grava no histórico o valor do mês atual e do seguinte, quando mudou desde o último registro.
+// Chamado depois de cada sincronização e de cada upload da planilha. Devolve os meses gravados.
+export async function registrarDespesas(supabase: SupabaseClient, hoje: string): Promise<string[]> {
+  const mesAtual = hoje.slice(0, 7);
+  const gravados: string[] = [];
+  for (const mes of [mesAtual, somarMeses(mesAtual, 1)]) {
+    const valor = await despesasDoMes(supabase, mes);
+    if (valor === null) continue;
+    const { data: ultimo, error } = await supabase.from("despesas_historico").select("valor")
+      .eq("mes", mes).order("id", { ascending: false }).limit(1).maybeSingle();
+    if (error) throw new Error(`Histórico de despesas: ${error.message}`);
+    if (ultimo && Number(ultimo.valor) === valor) continue;
+    const ins = await supabase.from("despesas_historico").insert({ mes, data: hoje, valor });
+    if (ins.error) throw new Error(`Histórico de despesas: ${ins.error.message}`);
+    gravados.push(mes);
+  }
+  return gravados;
+}

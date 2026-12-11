@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { mesCurto } from "@/lib/datas";
+import { hojeSP, mesCurto } from "@/lib/datas";
+import { registrarDespesas } from "@/lib/nathalia/despesas";
 import { lerPlanilhaCasa, type CasaMes, type GastosCasalMes } from "@/lib/planilha/ler";
 import { pastaDoWorkbook } from "@/lib/planilha/excel";
 import {
@@ -119,6 +120,8 @@ export function AtualizarDados() {
         const r = (data as { casa: number; gastos: number }[])[0];
         feitos.push(`${r.casa} mês(es) da Casa e ${r.gastos} de Gastos do casal`);
       }
+      // Guarda quando as despesas da Nathalia mudaram, para descontar só das semanas que faltam.
+      if (feitos.length) await registrarDespesas(createClient(), hojeSP());
       setPrevias([]);
       setCampo((c) => c + 1);
       setConferi(false);

@@ -11,15 +11,17 @@ export async function saldoSemanaAtual(): Promise<{ saldo: number } | null> {
   const hoje = hojeSP();
   const mes = hoje.slice(0, 7);
   const supabase = await createClient();
-  const [resumoQ, historicoQ, gastosQ, despesas] = await Promise.all([
+  const [resumoQ, historicoQ, gastosQ, despesas, histDespesasQ] = await Promise.all([
     supabase.from("resumo_mes").select("salario, guardado, fatura_atual, despesas_casa").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_atual_historico").select("data, valor_novo, gasto").eq("mes", mes).order("id"),
     supabase.from("gasto_cartao").select("data, parcela, desconto").eq("mes", mes).order("criado_em"),
     despesasDaPlanilha(supabase, mes),
+    supabase.from("despesas_historico").select("data, valor").eq("mes", mes).order("id"),
   ]);
   if (resumoQ.error || historicoQ.error || gastosQ.error || !resumoQ.data) return null;
   const resumo = { ...resumoQ.data, despesas_casa: despesas?.total ?? resumoQ.data.despesas_casa };
-  const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], (gastosQ.data ?? []) as GastoLancado[]);
+  const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], (gastosQ.data ?? []) as GastoLancado[],
+    histDespesasQ.data ?? []);
   const semana = plano.ok ? plano.semanas.find((s) => s.atual) : undefined;
   return semana ? { saldo: semana.saldo } : null;
 }

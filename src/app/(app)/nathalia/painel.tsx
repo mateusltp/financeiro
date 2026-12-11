@@ -18,15 +18,16 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   const mes = MES_RE.test(pedido) ? pedido : hoje.slice(0, 7);
 
   const supabase = await createClient();
-  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas] = await Promise.all([
+  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas, histDespesasQ] = await Promise.all([
     supabase.from("resumo_mes").select("salario, guardado, fatura_atual, despesas_casa").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_atual_historico").select("data, valor_novo, gasto, origem").eq("mes", mes).order("id"),
     supabase.from("gasto_cartao").select("id, data, descricao, total, parcelas, parcela, desconto").eq("mes", mes).order("criado_em"),
     supabase.from("fatura").select("mes").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_item").select("tipo, titular, parcela, valor").eq("mes", mes),
     despesasDaPlanilha(supabase, mes),
+    supabase.from("despesas_historico").select("data, valor").eq("mes", mes).order("id"),
   ]);
-  const erro = [resumoQ, historicoQ, gastosQ, faturaQ, itensQ].find((q) => q.error)?.error;
+  const erro = [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, histDespesasQ].find((q) => q.error)?.error;
   if (erro) {
     return (
       <>
@@ -45,7 +46,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
       ` (planilha, bloco de ${mesCurto(despesas.mesPlanilha)})`
     : "Valor digitado no Supabase (sem bloco na planilha)";
   const gastos = (gastosQ.data ?? []) as Gasto[];
-  const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], gastos);
+  const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], gastos, histDespesasQ.data ?? []);
   const semanaAtual = plano.ok ? plano.semanas.find((s) => s.atual) : undefined;
   const estourou = semanaAtual ? semanaAtual.saldo < 0 : false;
   // Lembrete: no mês corrente, enquanto a fatura não foi atualizada pelo botão (histórico "manual").
@@ -98,6 +99,8 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
             <p className="muted">
               Salário ***** − guardado **** − fatura inicial{" "}
               {reais(plano.composicao.faturaInicial)} − casa {reais(plano.composicao.casa)} = {reais(plano.orcamento)}.
+              {plano.composicao.casaAtual !== plano.composicao.casa &&
+                ` A casa + compras mudou para ${reais(plano.composicao.casaAtual)} durante o mês; a diferença saiu da semana da mudança e das seguintes (coluna Ajustes).`}
             </p>
             <div className="table-wrap">
               <table aria-label="Planejamento semanal">
@@ -106,7 +109,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
                     <th>Segunda a domingo</th>
                     <th className="amount">Cota da semana</th>
                     <th className="amount">Saldo anterior</th>
-                    <th className="amount">Ajuste da fatura</th>
+                    <th className="amount">Ajustes</th>
                     <th className="amount">Saldo da semana</th>
                   </tr>
                 </thead>

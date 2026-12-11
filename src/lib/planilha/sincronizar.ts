@@ -7,6 +7,8 @@ import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import ExcelJS from "exceljs";
 import { baixarComoXlsx } from "@/lib/google/drive";
+import { hojeSP } from "@/lib/datas";
+import { registrarDespesas } from "@/lib/nathalia/despesas";
 import { pastaDoWorkbook } from "./excel";
 import { lerPlanilhaCasa } from "./ler";
 import { compararCasa, compararGastos, casaDoBanco, gastosDoBanco, SELECT_CASA, SELECT_GASTOS, type Mudanca } from "./comparar";
@@ -43,7 +45,11 @@ export async function sincronizarDoDrive(): Promise<ResultadoSincronizacao> {
   const gastos = mudou(compararGastos(lida.gastos, gastosDoBanco(g.data as unknown as Linha[])));
 
   const mudancas = casa.length + gastos.length;
-  if (!mudancas) return { arquivo: nome, mudancas, gravado: null, avisos: lida.avisos };
+  // Mesmo sem mudança na planilha, registra as despesas: pega também edições feitas direto no resumo_mes.
+  if (!mudancas) {
+    await registrarDespesas(db, hojeSP());
+    return { arquivo: nome, mudancas, gravado: null, avisos: lida.avisos };
+  }
   const { data, error } = await db.rpc("aplicar_planilha", {
     p_tipo: "planilha_casa", p_arquivo: `Drive (automático): ${nome}`,
     p_hash: createHash("sha256").update(Buffer.from(bytes)).digest("hex"),
@@ -51,5 +57,6 @@ export async function sincronizarDoDrive(): Promise<ResultadoSincronizacao> {
   });
   if (error) throw new Error(`${nome}: ${error.message}`);
   const r = (data as { casa: number; gastos: number }[])[0];
+  await registrarDespesas(db, hojeSP());
   return { arquivo: nome, mudancas, gravado: { casa: r.casa, gastos: r.gastos }, avisos: lida.avisos };
 }

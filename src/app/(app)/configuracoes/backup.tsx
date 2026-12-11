@@ -5,12 +5,13 @@ import { createClient } from "@/lib/supabase/client";
 import { hojeSP } from "@/lib/datas";
 
 // Todas as tabelas do app, com a ordem que deixa a paginação estável (chave primária).
-// O que só existe no app: gasto_cartao, fatura_atual_historico, fatura, fatura_item e resumo_mes.
+// O que só existe no app: gasto_cartao, fatura_atual_historico, despesas_historico, fatura, fatura_item e resumo_mes.
 // O resto também vai, para o arquivo bastar sozinho.
 const TABELAS: { nome: string; ordem: string[] }[] = [
   { nome: "resumo_mes", ordem: ["mes"] },
   { nome: "gasto_cartao", ordem: ["id"] },
   { nome: "fatura_atual_historico", ordem: ["id"] },
+  { nome: "despesas_historico", ordem: ["id"] },
   { nome: "fatura", ordem: ["mes"] },
   { nome: "fatura_item", ordem: ["id"] },
   { nome: "casa_mes", ordem: ["mes"] },

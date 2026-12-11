@@ -3,6 +3,8 @@
 // Orçamento do mês = salário - guardado - fatura inicial - casa, dividido pelas segundas-feiras do mês.
 // Mudanças posteriores na fatura saem só da semana em que aconteceram.
 // Gastos lançados pelo app saem da semana ou são divididos, conforme o desconto escolhido.
+// Despesas de casa + compras conjuntas: vale o valor do início do mês; uma mudança no meio do mês
+// (planilha atualizada) é repartida entre a semana em que aconteceu e as que faltam.
 import { segundasDoMes, somarDias } from "@/lib/datas";
 
 export type Resumo = {
@@ -15,6 +17,8 @@ export type Resumo = {
 // gasto = parte da mudança que veio de um gasto lançado no app.
 export type RegistroFatura = { data: string; valor_novo: number; gasto: number };
 export type GastoLancado = { data: string; parcela: number; desconto: "semana" | "dividir" };
+// Valores de despesas de casa + compras conjuntas registrados ao longo do tempo, em ordem.
+export type RegistroDespesas = { data: string; valor: number };
 
 export type Semana = {
   inicio: string;
@@ -32,11 +36,12 @@ export type Plano =
       ok: true;
       semanas: Semana[];
       orcamento: number;
-      composicao: { salario: number; guardado: number; faturaInicial: number; casa: number };
+      composicao: { salario: number; guardado: number; faturaInicial: number; casa: number; casaAtual: number };
     };
 
 export function planoSemanal(
   mes: string, hoje: string, resumo: Resumo, historico: RegistroFatura[], gastos: GastoLancado[],
+  historicoDespesas: RegistroDespesas[] = [],
 ): Plano {
   const { salario, guardado, fatura_atual, despesas_casa } = resumo;
   if (salario === null || guardado === null || fatura_atual === null || despesas_casa === null) {
@@ -77,15 +82,35 @@ export function planoSemanal(
     anterior = r.valor;
   });
 
+  // Reparte um valor (pode ser negativo) da semana "inicio" até a última, sem perder centavos.
+  const repartir = (valor: number, inicio: number) => {
+    const partes = segundas.length - inicio;
+    const resto = ((valor % partes) + partes) % partes;
+    for (let i = 0; i < partes; i++) ajustes[inicio + i] += Math.floor(valor / partes) + (i < resto ? 1 : 0);
+  };
+
   gastos.forEach((g) => {
     const inicio = semanaDe(g.data);
-    const partes = g.desconto === "dividir" ? segundas.length - inicio : 1;
-    for (let i = 0; i < partes; i++) {
-      ajustes[inicio + i] += Math.floor(g.parcela / partes) + (i < g.parcela % partes ? 1 : 0);
-    }
+    if (g.desconto === "dividir") repartir(g.parcela, inicio);
+    else ajustes[inicio] += g.parcela;
   });
 
-  const orcamento = salario - guardado - base - despesas_casa;
+  // Despesas de casa: o valor atual ainda não registrado conta como mudança de hoje (como na fatura).
+  const regDespesas = [...historicoDespesas];
+  const ultimaDespesa = regDespesas[regDespesas.length - 1];
+  if (hoje <= ultimoDia && (!ultimaDespesa || ultimaDespesa.valor !== despesas_casa)) {
+    regDespesas.push({ data: hoje, valor: despesas_casa });
+  }
+  let casaInicial = regDespesas.length ? regDespesas[0].valor : despesas_casa;
+  regDespesas.forEach((r) => { if (r.data < segundas[0]) casaInicial = r.valor; });
+  let casaAnterior = casaInicial;
+  regDespesas.forEach((r) => {
+    if (r.data < segundas[0]) return;
+    if (r.valor !== casaAnterior) repartir(r.valor - casaAnterior, semanaDe(r.data));
+    casaAnterior = r.valor;
+  });
+
+  const orcamento = salario - guardado - base - casaInicial;
   const n = segundas.length;
   const sobra = ((orcamento % n) + n) % n;
   let saldo = 0;
@@ -99,7 +124,7 @@ export function planoSemanal(
 
   return {
     ok: true, semanas, orcamento,
-    composicao: { salario, guardado, faturaInicial: base, casa: despesas_casa },
+    composicao: { salario, guardado, faturaInicial: base, casa: casaInicial, casaAtual: despesas_casa },
   };
 }
 
