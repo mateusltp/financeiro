@@ -21,10 +21,17 @@ const mesCurto = (mes: string) =>
 export async function PainelCasa({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const supabase = await createClient();
-  const mesesQ = await supabase.from("casa_mes").select("mes").order("mes", { ascending: false });
-  if (mesesQ.error) return <Erro texto={mesesQ.error.message} />;
-  const meses = (mesesQ.data ?? []).map((m) => m.mes as string);
-  if (!meses.length) return <p className="notice">Nenhum mês da aba Casa no banco ainda.</p>;
+  const visao: Visao = VISOES.some((v) => v.chave === params.visao) ? (params.visao as Visao) : "consolidado";
+  const [casaQ, gastosQ] = await Promise.all([
+    supabase.from("casa_mes").select("mes").order("mes", { ascending: false }),
+    supabase.from("gastos_casal_mes").select("mes").order("mes", { ascending: false }),
+  ]);
+  const erroMeses = casaQ.error ?? gastosQ.error;
+  if (erroMeses) return <Erro texto={erroMeses.message} />;
+  const mesesCasa = (casaQ.data ?? []).map((m) => m.mes as string);
+  // Os gastos do casal vêm das abas Gastos AAAA, que podem ir além dos meses da aba Casa.
+  const meses = visao === "casal" ? (gastosQ.data ?? []).map((m) => m.mes as string) : mesesCasa;
+  if (!meses.length) return <p className="notice">Nenhum mês da planilha no banco ainda.</p>;
 
   // Abre no mês seguinte ao vigente: as compras de agora caem nas contas do mês que vem.
   const atual = hojeSP().slice(0, 7);
@@ -33,7 +40,6 @@ export async function PainelCasa({ searchParams }: { searchParams: Promise<Recor
   const mes = meses.includes(pedido) ? pedido
     : meses.includes(seguinte) ? seguinte
     : meses.includes(atual) ? atual : meses[0];
-  const visao: Visao = VISOES.some((v) => v.chave === params.visao) ? (params.visao as Visao) : "consolidado";
 
   const link = (v: Visao) => `/casa?mes=${mes}&visao=${v}`;
   return (
@@ -49,7 +55,7 @@ export async function PainelCasa({ searchParams }: { searchParams: Promise<Recor
       </div>
       {visao === "consolidado" && <Consolidado mes={mes} />}
       {visao === "casal" && <GastosCasal mes={mes} />}
-      {visao === "casa" && <DespesasCasa mes={mes} meses={meses} />}
+      {visao === "casa" && <DespesasCasa mes={mes} meses={mesesCasa} />}
     </>
   );
 }
