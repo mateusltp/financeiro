@@ -1,7 +1,8 @@
 import { sincronizarDoDrive } from "@/lib/planilha/sincronizar";
 
 // GET /api/sincronizar: chamado pela Vercel Cron (vercel.json) uma vez por dia.
-// A Vercel manda "Authorization: Bearer <CRON_SECRET>"; sem isso, ninguém roda.
+// Sincroniza só a planilha de contas de casa. A Vercel manda "Authorization: Bearer <CRON_SECRET>";
+// sem isso, ninguém roda.
 export const maxDuration = 60;
 
 export async function GET(request: Request) {
@@ -9,8 +10,13 @@ export async function GET(request: Request) {
   if (!segredo || request.headers.get("authorization") !== `Bearer ${segredo}`) {
     return Response.json({ ok: false }, { status: 401 });
   }
-  const resultados = await sincronizarDoDrive();
-  const ok = resultados.every((r) => !("erro" in r));
-  console.log("sincronizar", JSON.stringify(resultados));
-  return Response.json({ ok, resultados }, { status: ok ? 200 : 500 });
+  try {
+    const resultado = await sincronizarDoDrive();
+    console.log("sincronizar", JSON.stringify(resultado));
+    return Response.json({ ok: true, resultado });
+  } catch (e) {
+    const erro = e instanceof Error ? e.message : String(e);
+    console.error("sincronizar", erro);
+    return Response.json({ ok: false, erro }, { status: 500 });
+  }
 }

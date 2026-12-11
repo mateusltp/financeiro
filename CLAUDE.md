@@ -44,7 +44,7 @@ Leia esses arquivos antes de desenhar qualquer coisa. Eles são a especificaçã
 - **Fatura atual: a planilha sempre manda.** No upload, o valor do `Resumo` substitui o valor do app, inclusive no mês corrente. Toda troca grava o histórico (anterior, novo, diferença), e a prévia avisa quanto do que foi lançado no app será substituído.
   - *Como "vale a mais recente" foi implementado (2026-12-11):* `resumo_mes.fatura_planilha` guarda o último valor vindo da planilha. No upload, a fatura atual só é trocada se o valor da planilha mudou desde o último upload; se não mudou, quem mudou depois foi o app (Nathalia), e o valor do app fica.
 - **"Atualizar fatura atual" é a verdade** (2026-12-10): o valor digitado substitui a fatura do mês, e a diferença para o valor anterior desconta da semana em que foi feita (origem `manual`, `gasto = 0` no histórico). Isso corrige o app antigo, em que a atualização manual era gravada como gasto e não aparecia em nenhuma semana. Entre o upload da planilha e a atualização manual, vale a mais recente.
-- Alternativa adiada: botão "Sincronizar" lendo a planilha do Google direto pela API (exige conta de serviço). Pode substituir o upload depois sem refazer o resto.
+- **Sincronização diária (2026-12-11):** a Vercel Cron chama `/api/sincronizar` todo dia (~23h), que baixa só o `contas de casa.xlsx` do Drive com uma conta de serviço (só leitura) e grava abas Casa e Gastos pela mesma `aplicar_planilha`, sem prévia (registro na tabela `importacao`). A base do aplicativo (aba Resumo) **não** sincroniza: o Mateus atualiza quando precisar, pelo upload em Atualizar dados.
 
 ## Plano de migração (nesta ordem)
 1. Esqueleto Next.js + login Google (Mateus e Nathalia) + deploy na Vercel.
