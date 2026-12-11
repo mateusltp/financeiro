@@ -10,7 +10,7 @@ export default function AtualizarPage() {
         <div className="eyebrow">Só para o Mateus</div>
         <h1>Atualizar dados</h1>
         <p className="muted">
-          Suba a planilha de contas de casa e/ou a base do aplicativo (.xlsx). O arquivo é lido aqui no navegador;
+          Suba a planilha de contas de casa (.xlsx). O arquivo é lido aqui no navegador;
           antes de gravar você vê o que muda.
         </p>
       </header>

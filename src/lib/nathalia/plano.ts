@@ -40,7 +40,7 @@ export function planoSemanal(
 ): Plano {
   const { salario, guardado, fatura_atual, despesas_casa } = resumo;
   if (salario === null || guardado === null || fatura_atual === null || despesas_casa === null) {
-    return { ok: false, aviso: `Preencha os quatro valores de ${mes} no Resumo da planilha e atualize os dados.` };
+    return { ok: false, aviso: `Faltam valores de ${mes} (salário, guardado, fatura atual ou despesas de casa). Preencha no Supabase, tabela resumo_mes.` };
   }
   const segundas = segundasDoMes(mes);
   const ultimoDia = somarDias(segundas[segundas.length - 1], 6);

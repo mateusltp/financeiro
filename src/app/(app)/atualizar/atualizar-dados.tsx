@@ -4,22 +4,21 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { mesCurto } from "@/lib/datas";
-import { lerPlanilhaCasa, lerResumo, type CasaMes, type GastosCasalMes } from "@/lib/planilha/ler";
+import { lerPlanilhaCasa, type CasaMes, type GastosCasalMes } from "@/lib/planilha/ler";
 import { pastaDoWorkbook } from "@/lib/planilha/excel";
 import {
-  compararCasa, compararGastos, compararResumo, soNoBanco, casaDoBanco, gastosDoBanco, resumoDoBanco,
-  SELECT_CASA, SELECT_GASTOS, SELECT_RESUMO, type Mudanca, type MudancaResumo, type ResumoBanco,
+  compararCasa, compararGastos, soNoBanco, casaDoBanco, gastosDoBanco,
+  SELECT_CASA, SELECT_GASTOS, type Mudanca,
 } from "@/lib/planilha/comparar";
 
-type Tipo = "planilha_casa" | "planilha_base";
+// Só a planilha de contas de casa. A base do aplicativo (aba Resumo) não é mais usada:
+// salário, guardado, fatura atual e despesas de casa são editados direto no Supabase (tabela resumo_mes).
 type Previa = {
   arquivo: string;
   hash: string;
-  tipo: Tipo;
   avisos: string[];
   casa: Mudanca<CasaMes>[];
   gastos: Mudanca<GastosCasalMes>[];
-  resumo: MudancaResumo[];
   soNoBanco: { secao: string; meses: string[] }[];
 };
 
@@ -43,12 +42,6 @@ async function bancoCasa() {
   };
 }
 
-async function bancoResumo(): Promise<ResumoBanco[]> {
-  const { data, error } = await createClient().from("resumo_mes").select(SELECT_RESUMO);
-  if (error) throw new Error(error.message);
-  return resumoDoBanco(data ?? []);
-}
-
 async function lerArquivo(f: File): Promise<Previa> {
   const bytes = await f.arrayBuffer();
   const hash = await sha256(bytes);
@@ -60,12 +53,11 @@ async function lerArquivo(f: File): Promise<Previa> {
     throw new Error(`${f.name}: não consegui abrir. Exporte a planilha como .xlsx.`);
   }
   const pasta = pastaDoWorkbook(wb);
-  const base = { arquivo: f.name, hash, casa: [], gastos: [], resumo: [], soNoBanco: [] };
   if (pasta.Casa) {
     const lida = lerPlanilhaCasa(pasta);
     const banco = await bancoCasa();
     return {
-      ...base, tipo: "planilha_casa", avisos: lida.avisos,
+      arquivo: f.name, hash, avisos: lida.avisos,
       casa: compararCasa(lida.casa, banco.casa), gastos: compararGastos(lida.gastos, banco.gastos),
       soNoBanco: [
         { secao: "Casa", meses: soNoBanco(banco.casa, lida.casa) },
@@ -74,18 +66,14 @@ async function lerArquivo(f: File): Promise<Previa> {
     };
   }
   if (pasta.Resumo) {
-    const lida = lerResumo(pasta.Resumo);
-    const banco = await bancoResumo();
-    return {
-      ...base, tipo: "planilha_base", avisos: lida.avisos, resumo: compararResumo(lida.meses, banco),
-      soNoBanco: [{ secao: "Resumo", meses: soNoBanco(banco, lida.meses) }],
-    };
+    throw new Error(`${f.name}: a base do aplicativo não é mais usada. Salário, guardado, fatura atual e despesas de casa ` +
+      "agora são editados direto no Supabase (tabela resumo_mes).");
   }
-  throw new Error(`${f.name}: não achei a aba "Casa" nem a aba "Resumo".`);
+  throw new Error(`${f.name}: não achei a aba "Casa". Suba a planilha de contas de casa.`);
 }
 
 const mudou = <T,>(l: Mudanca<T>[]) => l.filter((m) => m.situacao !== "igual");
-const totalMudancas = (p: Previa) => mudou(p.casa).length + mudou(p.gastos).length + mudou(p.resumo).length;
+const totalMudancas = (p: Previa) => mudou(p.casa).length + mudou(p.gastos).length;
 
 export function AtualizarDados() {
   const router = useRouter();
@@ -104,9 +92,7 @@ export function AtualizarDados() {
     try {
       const lidas: Previa[] = [];
       for (const f of Array.from(arquivos)) lidas.push(await lerArquivo(f));
-      if (new Set(lidas.map((p) => p.tipo)).size !== lidas.length) {
-        throw new Error("Escolha no máximo uma planilha de casa e uma base do aplicativo.");
-      }
+      if (lidas.length > 1) throw new Error("Escolha só a planilha de contas de casa.");
       setPrevias(lidas);
       const total = lidas.reduce((t, p) => t + totalMudancas(p), 0);
       setMsg(total ? null : { texto: "Nada mudou: o banco já está igual a estes arquivos." });
@@ -125,15 +111,13 @@ export function AtualizarDados() {
       for (const p of previas) {
         if (!totalMudancas(p)) continue;
         const { data, error } = await createClient().rpc("aplicar_planilha", {
-          p_tipo: p.tipo, p_arquivo: p.arquivo, p_hash: p.hash,
+          p_tipo: "planilha_casa", p_arquivo: p.arquivo, p_hash: p.hash,
           p_casa: mudou(p.casa).map((m) => m.dado), p_gastos: mudou(p.gastos).map((m) => m.dado),
-          p_resumo: mudou(p.resumo).map((m) => m.dado),
+          p_resumo: [],
         });
         if (error) throw new Error(`${p.arquivo}: ${error.message}`);
-        const r = (data as { casa: number; gastos: number; resumo: number; faturas_trocadas: number }[])[0];
-        feitos.push(p.tipo === "planilha_casa"
-          ? `${r.casa} mês(es) da Casa e ${r.gastos} de Gastos do casal`
-          : `${r.resumo} mês(es) do Resumo${r.faturas_trocadas ? `, ${r.faturas_trocadas} fatura(s) atual(is) trocada(s) e registradas no histórico` : ""}`);
+        const r = (data as { casa: number; gastos: number }[])[0];
+        feitos.push(`${r.casa} mês(es) da Casa e ${r.gastos} de Gastos do casal`);
       }
       setPrevias([]);
       setCampo((c) => c + 1);
@@ -152,18 +136,18 @@ export function AtualizarDados() {
   return (
     <>
       <div className="panel">
-        <h2>Escolher planilhas</h2>
+        <h2>Escolher planilha</h2>
         <div className="fields">
           <label>
-            Arquivos .xlsx (um ou os dois)
-            <input key={campo} type="file" multiple disabled={ocupado}
+            Planilha de contas de casa (.xlsx)
+            <input key={campo} type="file" disabled={ocupado}
               accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
               onChange={(e) => escolher(e.target.files)} />
           </label>
         </div>
         <p className="muted">
-          Casa e Gastos do casal vêm da planilha de contas de casa; salário, guardado, despesas de casa e fatura atual vêm da aba Resumo
-          da base do aplicativo. Nada que nasce no app (gastos no cartão, histórico, faturas do PDF) é apagado.
+          Atualiza as abas Casa e Gastos do casal. Salário, guardado, fatura atual e despesas de casa são editados direto no
+          Supabase (tabela resumo_mes). Nada que nasce no app (gastos no cartão, histórico, faturas do PDF) é apagado.
         </p>
         {msg && <p className="notice" data-error={msg.erro ? "true" : undefined} role="status">{msg.texto}</p>}
       </div>
@@ -189,10 +173,8 @@ export function AtualizarDados() {
 }
 
 function PreviaArquivo({ p }: { p: Previa }) {
-  const secoes: { titulo: string; lista: Mudanca<unknown>[] }[] = p.tipo === "planilha_casa"
-    ? [{ titulo: "Casa", lista: p.casa }, { titulo: "Gastos do casal", lista: p.gastos }]
-    : [{ titulo: "Resumo", lista: p.resumo }];
-  const trocas = p.resumo.filter((m) => m.fatura?.troca && m.fatura.doApp !== 0);
+  const secoes: { titulo: string; lista: Mudanca<unknown>[] }[] =
+    [{ titulo: "Casa", lista: p.casa }, { titulo: "Gastos do casal", lista: p.gastos }];
   return (
     <section className="panel">
       <h2>{p.arquivo}</h2>
@@ -223,12 +205,6 @@ function PreviaArquivo({ p }: { p: Previa }) {
           </div>
         );
       })}
-      {trocas.length > 0 && (
-        <p className="notice">
-          A fatura atual de {trocas.map((m) => mesCurto(m.mes)).join(", ")} mudou na planilha e vai substituir o valor do app,
-          incluindo o que foi lançado ou atualizado no app desde o último upload. A troca fica no histórico.
-        </p>
-      )}
       {p.soNoBanco.filter((s) => s.meses.length).map((s) => (
         <p key={s.secao} className="muted">
           {s.secao}: {s.meses.map(mesCurto).join(", ")} está(ão) no banco mas não no arquivo; fica(m) como está(ão).

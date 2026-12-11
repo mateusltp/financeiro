@@ -1,7 +1,7 @@
 // Sincronização automática (Vercel Cron, uma vez por dia): baixa a planilha de contas de casa do Drive,
 // compara com o banco e grava só os meses novos ou alterados (abas Casa e Gastos AAAA), pela mesma
 // função do upload (aplicar_planilha). Sem prévia: cada gravação fica registrada na tabela importacao.
-// A base do aplicativo (aba Resumo) não entra aqui: continua pelo upload na tela Atualizar dados.
+// A base do aplicativo (aba Resumo) não é mais usada: o resumo_mes é editado direto no Supabase.
 // Só roda no servidor: usa a chave secreta do Supabase (SUPABASE_SECRET_KEY).
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";

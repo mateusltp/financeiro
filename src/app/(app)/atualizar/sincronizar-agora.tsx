@@ -28,7 +28,7 @@ export function SincronizarAgora() {
       <h2>Sincronização com o Drive</h2>
       <p className="muted">
         Todo dia, por volta das 23h, o app lê sozinho o contas de casa.xlsx do Drive e grava o que mudou nas abas Casa e Gastos.
-        Use o botão para fazer isso agora. A base do aplicativo (Resumo) continua pelo upload abaixo.
+        Use o botão para fazer isso agora. Salário, guardado, fatura atual e despesas de casa ficam no Supabase (tabela resumo_mes).
       </p>
       <div className="fields">
         <button type="button" className="primary" onClick={rodar} disabled={ocupado}>Sincronizar agora</button>
