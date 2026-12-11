@@ -22,7 +22,7 @@ const soma = (itens: { valor: number }[]) => itens.reduce((t, i) => t + i.valor,
 const TITULOS = {
   compras: { titulo: "Compras divididas por 2", nota: "" },
   cartaoMateus: { titulo: "Gastos da Nathalia no cartão do Mateus", nota: "" },
-  cartaoNathalia: { titulo: "Gastos no cartão da Nathalia", nota: "Dividido com ela: subtrai-se metade do total" },
+  cartaoNathalia: { titulo: "Gastos no cartão da Nathalia", nota: "" },
 };
 
 export function secoesGastosCasal(formato: "secoes" | "antigo", itens: ItemGastos[]): { secoes: Secao[]; total: number } {
