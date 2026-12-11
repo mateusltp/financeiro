@@ -55,19 +55,26 @@ export async function PainelCasa({ searchParams }: { searchParams: Promise<Recor
 }
 
 // ===== Consolidado: o que a Nathalia paga no mês =====
+// A linha Cartão de um mês é a fatura do mês anterior (a de dezembro se paga em janeiro).
+// Ela acompanha a fatura atual do app (resumo_mes), que a Nathalia mantém em dia; o total muda junto.
 async function Consolidado({ mes }: { mes: string }) {
   const supabase = await createClient();
-  const [casaQ, linhasQ] = await Promise.all([
+  const mesFatura = somarMeses(mes, -1);
+  const [casaQ, linhasQ, faturaQ] = await Promise.all([
     supabase.from("casa_mes").select("parte_mateus, parte_nathalia").eq("mes", mes).maybeSingle(),
     supabase.from("casa_consolidado").select("posicao, chave, rotulo, valor").eq("mes", mes).order("posicao"),
+    supabase.from("resumo_mes").select("fatura_atual").eq("mes", mesFatura).maybeSingle(),
   ]);
-  const erro = casaQ.error ?? linhasQ.error;
+  const erro = casaQ.error ?? linhasQ.error ?? faturaQ.error;
   if (erro) return <Erro texto={erro.message} />;
-  const linhas = linhasQ.data ?? [];
+  const fatura = faturaQ.data?.fatura_atual ?? null;
+  const cartao = (linhasQ.data ?? []).find((l) => l.chave === "cartao");
+  const ajuste = cartao && fatura !== null ? fatura - cartao.valor : 0;
+  const linhas = (linhasQ.data ?? []).map((l) => (l === cartao && fatura !== null ? { ...l, valor: fatura } : l));
   const pix = linhas.find((l) => l.chave === "pix");
   const itens = linhas.filter((l) => l.chave !== "pix");
   const soma = itens.reduce((t, l) => t + l.valor, 0);
-  const total = pix ? pix.valor : soma;
+  const total = pix ? pix.valor + ajuste : soma;
 
   return (
     <div className="panel">
@@ -88,6 +95,7 @@ async function Consolidado({ mes }: { mes: string }) {
                 {itens.map((l) => {
                   let rotulo = l.rotulo;
                   if (l.chave === "casa") rotulo = "Casa (parte da Nathalia)";
+                  if (l.chave === "cartao" && fatura !== null) rotulo = `Cartão (fatura atual de ${mesLongo(mesFatura).split(" ")[0]})`;
                   if (l.chave === "extra" && /^gastos\s*20\d{2}$/i.test(l.rotulo)) rotulo += " (gastos do casal)";
                   return <tr key={l.posicao}><td>{rotulo}</td><td className="amount">{l.valor ? reais(l.valor) : "-"}</td></tr>;
                 })}
@@ -96,7 +104,7 @@ async function Consolidado({ mes }: { mes: string }) {
             </table>
           </div>
           {!pix && <p className="notice">Linha Pix não encontrada; total calculado pela soma das linhas.</p>}
-          {pix && Math.abs(pix.valor - soma) > 2 && <p className="notice">O total Pix da planilha difere da soma das linhas.</p>}
+          {pix && Math.abs(pix.valor + ajuste - soma) > 2 && <p className="notice">O total Pix da planilha difere da soma das linhas.</p>}
         </>
       )}
     </div>
