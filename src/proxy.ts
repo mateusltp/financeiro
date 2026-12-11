@@ -32,7 +32,8 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isPublic = path === "/login" || path.startsWith("/auth/");
+  // /api/sincronizar não usa login: a própria rota exige o CRON_SECRET da Vercel.
+  const isPublic = path === "/login" || path.startsWith("/auth/") || path === "/api/sincronizar";
 
   if (!isPublic && (!user || !isAllowedEmail(user.email))) {
     const url = request.nextUrl.clone();
