@@ -17,7 +17,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   const supabase = await createClient();
   const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ] = await Promise.all([
     supabase.from("resumo_mes").select("salario, guardado, fatura_atual, despesas_casa").eq("mes", mes).maybeSingle(),
-    supabase.from("fatura_atual_historico").select("data, valor_novo, gasto").eq("mes", mes).order("id"),
+    supabase.from("fatura_atual_historico").select("data, valor_novo, gasto, origem").eq("mes", mes).order("id"),
     supabase.from("gasto_cartao").select("id, data, descricao, total, parcelas, parcela, desconto").eq("mes", mes).order("criado_em"),
     supabase.from("fatura").select("mes").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_item").select("tipo, titular, parcela, valor").eq("mes", mes),
@@ -36,6 +36,11 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   const gastos = (gastosQ.data ?? []) as Gasto[];
   const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], gastos);
   const semanaAtual = plano.ok ? plano.semanas.find((s) => s.atual) : undefined;
+  const estourou = semanaAtual ? semanaAtual.saldo < 0 : false;
+  // Lembrete: no mês corrente, enquanto a fatura não foi atualizada pelo botão (histórico "manual").
+  const faltaAtualizar = mes === hoje.slice(0, 7) && resumo.fatura_atual !== null &&
+    !(historicoQ.data ?? []).some((h) => h.origem === "manual");
+  const nomeMes = new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", timeZone: "UTC" });
 
   const temFatura = Boolean(faturaQ.data);
   const parceladosApp = gastos.filter((g) => g.parcelas > 1);
@@ -45,6 +50,13 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   return (
     <>
       <SeletorMes mes={mes} />
+
+      {faltaAtualizar && (
+        <p className="notice lembrete" role="status">
+          Atualize a fatura de {nomeMes} com o valor do app do banco: toque em <strong>Atualizar</strong> no cartão Fatura atual.
+          Até lá, o orçamento usa {reais(resumo.fatura_atual)}.
+        </p>
+      )}
 
       {/* Salário e guardado saíram da tela por enquanto; para voltar, descomente e troque "three" por "five".
         <Card rotulo="Salário" valor={reais(resumo.salario)} />
@@ -62,8 +74,11 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
       ) : (
         <>
           <div className="cards">
-            <Card destaque rotulo="Disponível na semana atual" valor={semanaAtual ? reais(semanaAtual.saldo) : "--"}
-              nota={semanaAtual ? `${dataBR(semanaAtual.inicio)} a ${dataBR(semanaAtual.fim)}` : "Semana atual fora deste mês"} />
+            <Card destaque alerta={estourou} rotulo={estourou ? "Semana estourada" : "Disponível na semana atual"}
+              valor={semanaAtual ? reais(semanaAtual.saldo) : "--"}
+              nota={!semanaAtual ? "Semana atual fora deste mês"
+                : (estourou ? `Passou ${reais(-semanaAtual.saldo)} do limite e sai das próximas semanas. ` : "") +
+                  `${dataBR(semanaAtual.inicio)} a ${dataBR(semanaAtual.fim)}`} />
             <Card rotulo="Orçamento do mês" valor={reais(plano.orcamento)} nota="Salário − guardado − fatura inicial − casa" />
           </div>
 
@@ -109,11 +124,11 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   );
 }
 
-function Card({ rotulo, valor, nota, destaque, acao }: {
-  rotulo: string; valor: string; nota?: string; destaque?: boolean; acao?: React.ReactNode;
+function Card({ rotulo, valor, nota, destaque, alerta, acao }: {
+  rotulo: string; valor: string; nota?: string; destaque?: boolean; alerta?: boolean; acao?: React.ReactNode;
 }) {
   return (
-    <div className={destaque ? "card featured" : "card"}>
+    <div className={["card", destaque && "featured", alerta && "alerta"].filter(Boolean).join(" ")}>
       <span>{rotulo}</span>
       {acao}
       <strong>{valor}</strong>

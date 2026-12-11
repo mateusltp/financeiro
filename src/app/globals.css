@@ -191,3 +191,12 @@ details.secao > .table-wrap { margin-bottom: 22px; }
   .wpp { height: calc(100dvh - 230px); border-radius: 12px; }
   .wpp-msg { max-width: 88%; }
 }
+
+/* Semana estourada e lembrete do dia 1 */
+.card.featured.alerta { background: #b84640; border-color: #b84640; }
+.card.featured.alerta span, .card.featured.alerta small { color: #f6d9d6; }
+.notice.lembrete { border: 1px solid #f3d19c; }
+
+/* Configurações */
+.secao-config { font-size: 18px; margin: 28px 0 6px; }
+.secao-config:first-child { margin-top: 0; }

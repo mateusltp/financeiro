@@ -11,7 +11,7 @@ async function CurrentUser() {
   return <span>{name}</span>;
 }
 
-// "Atualizar dados" só aparece para o Mateus.
+// "Configurações" só aparece para o Mateus.
 async function NavDoUsuario() {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

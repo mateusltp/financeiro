@@ -3,7 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { sincronizarDoDrive, type ResultadoSincronizacao } from "@/lib/planilha/sincronizar";
 
-// "Sincronizar agora": a mesma rotina da Vercel Cron, disparada pelo Mateus na tela Atualizar dados.
+// "Sincronizar agora": a mesma rotina da Vercel Cron, disparada pelo Mateus em Configurações.
 export async function sincronizarAgora(): Promise<{ ok: true; resultado: ResultadoSincronizacao } | { ok: false; erro: string }> {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();

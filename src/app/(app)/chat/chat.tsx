@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { reais } from "@/lib/dinheiro";
 import { hojeSP } from "@/lib/datas";
+import { saldoSemanaAtual } from "./acoes";
 
 type Msg = {
   id: number;
@@ -12,8 +13,20 @@ type Msg = {
   texto: string;
   hora: string;
   digitando?: boolean;
-  gasto?: { descricao: string; valor: number; estado: "pergunta" | "gravando" | "feito" | "cancelado" };
+  gasto?: Gasto & { estado: "pergunta" | "gravando" | "feito" | "cancelado" };
+  // Mensagem "Pronto": guarda o gasto lançado para o botão Desfazer.
+  lancado?: Gasto & { id: string; estado: "feito" | "desfazendo" | "desfeito" };
 };
+type Gasto = { descricao: string; valor: number; parcelas: number };
+
+// A primeira parcela leva o resto da divisão (mesma regra do banco, lancar_gasto_cartao).
+const primeiraParcela = (g: Gasto) => g.valor - Math.floor(g.valor / g.parcelas) * (g.parcelas - 1);
+const comoPaga = (g: Gasto) => g.parcelas > 1
+  ? `${reais(g.valor)} em ${g.parcelas}x (1ª parcela de ${reais(primeiraParcela(g))})`
+  : `${reais(g.valor)} à vista`;
+const textoSaldo = (r: { saldo: number } | null) => !r ? ""
+  : r.saldo < 0 ? ` ⚠️ A semana passou ${reais(-r.saldo)} do limite.`
+  : ` Sobram ${reais(r.saldo)} na semana.`;
 
 // Reconhecimento de voz do próprio navegador (Chrome, Edge, Safari). Não há tipos no lib.dom.
 type Reconhecimento = {
@@ -35,11 +48,12 @@ const useTemVoz = () => useSyncExternalStore(() => () => {}, () => construtorVoz
 
 const agora = () => new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
-const BOAS_VINDAS = "Oi! Me conta o que você gastou, por escrito ou pelo microfone. Por exemplo: \"gastei 180 no posto\". " +
-  "Eu mostro o que entendi e só somo na fatura atual depois que você confirmar. Só compras à vista.";
+const BOAS_VINDAS = "Oi! Me conta o que você gastou, por escrito ou pelo microfone. Por exemplo: \"gastei 180 no posto\" " +
+  "ou \"tênis 600 em 3x\". Eu mostro o que entendi e só somo na fatura atual depois que você confirmar. " +
+  "Nas compras parceladas, entra na fatura atual só a 1ª parcela.";
 
 // Chat de lançamentos no estilo WhatsApp: o Gemini lê a frase, a tela mostra o que entendeu
-// e só soma na fatura atual depois de "Confirmar" (só compras à vista).
+// e só soma na fatura atual depois de "Confirmar". Parcelado: entra só a 1ª parcela, descontada da semana atual.
 // Sempre no mês atual (fuso de São Paulo), calculado na hora de lançar.
 export function ChatGastos() {
   const router = useRouter();
@@ -73,12 +87,12 @@ export function ChatGastos() {
       const resp = await fetch("/api/chat", {
         method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ texto: frase }),
       });
-      const r = (await resp.json()) as { ok: true; descricao: string; valor: number } | { ok: false; mensagem: string };
+      const r = (await resp.json()) as ({ ok: true } & Gasto) | { ok: false; mensagem: string };
       if (!r.ok) responder(id, { texto: r.mensagem });
-      else responder(id, {
-        texto: `Entendi: ${r.descricao}, ${reais(r.valor)} à vista. Somo na fatura atual?`,
-        gasto: { descricao: r.descricao, valor: r.valor, estado: "pergunta" },
-      });
+      else {
+        const g = { descricao: r.descricao, valor: r.valor, parcelas: r.parcelas || 1 };
+        responder(id, { texto: `Entendi: ${g.descricao}, ${comoPaga(g)}. Somo na fatura atual?`, gasto: { ...g, estado: "pergunta" } });
+      }
     } catch {
       responder(id, { texto: "Não consegui falar com o servidor. Tente de novo." });
     } finally {
@@ -90,15 +104,37 @@ export function ChatGastos() {
     if (!m.gasto) return;
     const g = m.gasto;
     mudar(m.id, { gasto: { ...g, estado: "gravando" } });
-    const { error } = await createClient().rpc("lancar_gasto_cartao", {
-      p_mes: hojeSP().slice(0, 7), p_descricao: g.descricao, p_total: g.valor, p_parcelas: 1, p_desconto: "semana", p_origem: "chat",
+    const { data, error } = await createClient().rpc("lancar_gasto_cartao", {
+      p_mes: hojeSP().slice(0, 7), p_descricao: g.descricao, p_total: g.valor, p_parcelas: g.parcelas,
+      p_desconto: "semana", p_origem: "chat",
     });
     if (error) {
       mudar(m.id, { texto: `${error.message} Somo na fatura atual?`, gasto: { ...g, estado: "pergunta" } });
       return;
     }
-    mudar(m.id, { texto: `Entendi: ${g.descricao}, ${reais(g.valor)} à vista.`, gasto: { ...g, estado: "feito" } });
-    acrescentar(`Pronto ✅ ${reais(g.valor)} somado à fatura atual (${g.descricao}).`);
+    const lancado = (data as { id: string; parcela: number }[])[0];
+    mudar(m.id, { texto: `Entendi: ${g.descricao}, ${comoPaga(g)}.`, gasto: { ...g, estado: "feito" } });
+    const saldo = await saldoSemanaAtual().catch(() => null);
+    const quanto = g.parcelas > 1 ? `1ª parcela de ${reais(lancado.parcela)}` : reais(g.valor);
+    acrescentar(`Pronto ✅ ${quanto} somado à fatura atual (${g.descricao}).${textoSaldo(saldo)}`,
+      { lancado: { descricao: g.descricao, valor: g.valor, parcelas: g.parcelas, id: lancado.id, estado: "feito" } });
+    router.refresh();
+  }
+
+  // Desfazer: apaga o gasto lançado e devolve o valor à fatura atual (excluir_gasto_cartao).
+  async function desfazer(m: Msg) {
+    if (!m.lancado) return;
+    const l = m.lancado;
+    mudar(m.id, { lancado: { ...l, estado: "desfazendo" } });
+    const { error } = await createClient().rpc("excluir_gasto_cartao", { p_id: l.id });
+    if (error) {
+      mudar(m.id, { lancado: { ...l, estado: "feito" } });
+      acrescentar(`Não consegui desfazer: ${error.message}`);
+      return;
+    }
+    mudar(m.id, { lancado: { ...l, estado: "desfeito" } });
+    const saldo = await saldoSemanaAtual().catch(() => null);
+    acrescentar(`Desfeito ↩️ ${l.descricao} saiu da fatura atual.${textoSaldo(saldo)}`);
     router.refresh();
   }
 
@@ -108,9 +144,9 @@ export function ChatGastos() {
     acrescentar("Cancelado. Nada foi lançado.");
   }
 
-  function acrescentar(t: string) {
+  function acrescentar(t: string, extra: Partial<Msg> = {}) {
     const id = (seq.current += 2);
-    setMsgs((l) => [...l, { id, de: "app", texto: t, hora: agora() }]);
+    setMsgs((l) => [...l, { id, de: "app", texto: t, hora: agora(), ...extra }]);
   }
 
   // Microfone: transcreve no campo enquanto fala e envia sozinho quando a fala termina.
@@ -175,6 +211,13 @@ export function ChatGastos() {
                     <button type="button" onClick={() => cancelar(m)} disabled={m.gasto.estado === "gravando"}>Cancelar</button>
                     <button type="button" className="primary" onClick={() => confirmar(m)} disabled={m.gasto.estado === "gravando"}>
                       {m.gasto.estado === "gravando" ? "Lançando..." : "Confirmar"}
+                    </button>
+                  </div>
+                )}
+                {m.lancado && m.lancado.estado !== "desfeito" && (
+                  <div className="wpp-acoes">
+                    <button type="button" onClick={() => desfazer(m)} disabled={m.lancado.estado === "desfazendo"}>
+                      {m.lancado.estado === "desfazendo" ? "Desfazendo..." : "Desfazer"}
                     </button>
                   </div>
                 )}

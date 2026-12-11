@@ -9,7 +9,7 @@ const LINKS = [
   { href: "/casa", icon: "C", label: "Casa" },
   { href: "/fatura", icon: "F", label: "Fatura" },
 ];
-const SO_MATEUS = [{ href: "/atualizar", icon: "↑", label: "Atualizar dados" }];
+const SO_MATEUS = [{ href: "/configuracoes", icon: "⚙", label: "Configurações" }];
 
 export function NavLinks({ mateus = false }: { mateus?: boolean }) {
   const pathname = usePathname();
