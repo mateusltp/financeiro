@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, mesCurto, MES_RE } from "@/lib/datas";
 import { reais } from "@/lib/dinheiro";
@@ -11,6 +12,7 @@ const dataBR = (d: string) => d.split("-").reverse().join("/");
 
 export async function Painel({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
+  await connection(); // a data de hoje só pode ser lida na hora do pedido (cacheComponents)
   const hoje = hojeSP();
   const pedido = typeof params.mes === "string" ? params.mes : "";
   const mes = MES_RE.test(pedido) ? pedido : hoje.slice(0, 7);
