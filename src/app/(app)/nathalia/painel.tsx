@@ -38,7 +38,9 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   // Despesas de casa + compras conjuntas vêm da planilha de contas de casa (bloco do mês seguinte), quando existir.
   const resumo = { ...digitado, despesas_casa: despesas?.total ?? digitado.despesas_casa };
   const notaDespesas = despesas
-    ? `Casa ${reais(despesas.casa)} + compras ${reais(despesas.compras)} (planilha, bloco de ${mesCurto(despesas.mesPlanilha)})`
+    ? `Casa ${reais(despesas.casa)} + compras ${reais(despesas.compras)}` +
+      (despesas.extras ? ` + extras ${reais(despesas.extras)}` : "") +
+      ` (planilha, bloco de ${mesCurto(despesas.mesPlanilha)})`
     : "Valor digitado no Supabase (sem bloco na planilha)";
   const gastos = (gastosQ.data ?? []) as Gasto[];
   const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], gastos);
