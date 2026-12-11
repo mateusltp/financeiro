@@ -196,7 +196,7 @@ async function DespesasCasa({ mes, meses }: { mes: string; meses: string[] }) {
         <section className="panel"><h2>Distribuição dos gastos</h2><Barras itens={doMes.map((d) => ({ rotulo: d.descricao, valor: d.valor }))} /></section>
         <section className="panel"><h2>Evolução da casa</h2><Barras itens={evolucao} /></section>
       </div>
-      <section className="panel">
+{/*       <section className="panel">
         <h2>Detalhamento de {mesLongo(mes)}</h2>
         <div className="table-wrap">
           <table>
@@ -207,8 +207,8 @@ async function DespesasCasa({ mes, meses }: { mes: string; meses: string[] }) {
             </tbody>
           </table>
         </div>
-      </section>
-      {mercado.length > 0 && (
+      </section> */}
+{/*       {mercado.length > 0 && (
         <section className="panel">
           <h2>Compras de mercado</h2>
           <div className="table-wrap">
@@ -222,7 +222,7 @@ async function DespesasCasa({ mes, meses }: { mes: string; meses: string[] }) {
             </table>
           </div>
         </section>
-      )}
+      )} */}
     </>
   );
 }
