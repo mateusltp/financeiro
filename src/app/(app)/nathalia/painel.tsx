@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
-import { hojeSP, MES_RE } from "@/lib/datas";
+import { hojeSP, mesCurto, MES_RE } from "@/lib/datas";
 import { reais } from "@/lib/dinheiro";
 import { parcelasProximoMes, planoSemanal } from "@/lib/nathalia/plano";
+import { despesasDaPlanilha } from "@/lib/nathalia/despesas";
 import { SeletorMes } from "./seletor-mes";
 import { AtualizarFatura } from "./atualizar-fatura";
 import { GastosCartao, type Gasto } from "./gastos-cartao";
@@ -15,12 +16,13 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   const mes = MES_RE.test(pedido) ? pedido : hoje.slice(0, 7);
 
   const supabase = await createClient();
-  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ] = await Promise.all([
+  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas] = await Promise.all([
     supabase.from("resumo_mes").select("salario, guardado, fatura_atual, despesas_casa").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_atual_historico").select("data, valor_novo, gasto, origem").eq("mes", mes).order("id"),
     supabase.from("gasto_cartao").select("id, data, descricao, total, parcelas, parcela, desconto").eq("mes", mes).order("criado_em"),
     supabase.from("fatura").select("mes").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_item").select("tipo, titular, parcela, valor").eq("mes", mes),
+    despesasDaPlanilha(supabase, mes),
   ]);
   const erro = [resumoQ, historicoQ, gastosQ, faturaQ, itensQ].find((q) => q.error)?.error;
   if (erro) {
@@ -32,7 +34,12 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     );
   }
 
-  const resumo = resumoQ.data ?? { salario: null, guardado: null, fatura_atual: null, despesas_casa: null };
+  const digitado = resumoQ.data ?? { salario: null, guardado: null, fatura_atual: null, despesas_casa: null };
+  // Despesas de casa + compras conjuntas vêm da planilha de contas de casa (bloco do mês seguinte), quando existir.
+  const resumo = { ...digitado, despesas_casa: despesas?.total ?? digitado.despesas_casa };
+  const notaDespesas = despesas
+    ? `Casa ${reais(despesas.casa)} + compras ${reais(despesas.compras)} (planilha, bloco de ${mesCurto(despesas.mesPlanilha)})`
+    : "Valor digitado no Supabase (sem bloco na planilha)";
   const gastos = (gastosQ.data ?? []) as Gasto[];
   const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], gastos);
   const semanaAtual = plano.ok ? plano.semanas.find((s) => s.atual) : undefined;
@@ -65,7 +72,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
       <div className="cards three" aria-label="Resumo financeiro">
         <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)}
           acao={mes === hoje.slice(0, 7) ? <AtualizarFatura mes={mes} /> : undefined} />
-        <Card rotulo="Despesas de casa + compras conjuntas" valor={reais(resumo.despesas_casa)} />
+        <Card rotulo="Despesas de casa + compras conjuntas" valor={reais(resumo.despesas_casa)} nota={notaDespesas} />
         <Card rotulo="Parcelas do próximo mês" valor={reais(parcelas)} nota={notaParcelas} />
       </div>
 
