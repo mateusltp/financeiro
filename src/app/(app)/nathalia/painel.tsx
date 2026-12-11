@@ -70,7 +70,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
           <section className="panel">
             <h2>Quanto posso gastar?</h2>
             <p className="muted">
-              Salário {reais(plano.composicao.salario)} − guardado {reais(plano.composicao.guardado)} − fatura inicial{" "}
+              Salário ***** − guardado **** − fatura inicial{" "}
               {reais(plano.composicao.faturaInicial)} − casa {reais(plano.composicao.casa)} = {reais(plano.orcamento)}.
             </p>
             <div className="table-wrap">
