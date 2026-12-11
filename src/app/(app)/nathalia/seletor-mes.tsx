@@ -14,7 +14,6 @@ export function SeletorMes({ mes }: { mes: string }) {
           onChange={(e) => e.target.value && router.push(`/nathalia?mes=${e.target.value}`)}
         />
       </label>
-      <button type="button" onClick={() => router.refresh()}>Atualizar</button>
     </div>
   );
 }

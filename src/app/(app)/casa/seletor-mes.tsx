@@ -12,7 +12,6 @@ export function SeletorMesCasa({ mes, meses, visao }: { mes: string; meses: { va
           {meses.map((m) => <option key={m.valor} value={m.valor}>{m.nome}</option>)}
         </select>
       </label>
-      <button type="button" onClick={() => router.refresh()}>Atualizar</button>
     </div>
   );
 }
