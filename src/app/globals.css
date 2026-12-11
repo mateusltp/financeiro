@@ -156,3 +156,38 @@ details.secao[open] > summary::before { transform: rotate(90deg); }
 details.secao .secao-titulo { flex: 1; font-weight: 700; font-size: 15px; }
 details.secao > :not(summary) { margin-left: 22px; margin-right: 22px; }
 details.secao > .table-wrap { margin-bottom: 22px; }
+
+/* Chat no estilo WhatsApp */
+.page-header.compacto { margin-bottom: 16px; }
+.wpp { display: flex; flex-direction: column; height: calc(100dvh - 190px); min-height: 420px; max-width: 760px; border: 1px solid #dfe7ed; border-radius: 16px; overflow: hidden; background: #efeae2; }
+.wpp-topo { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: #087c66; color: white; }
+.wpp-topo strong { display: block; font-size: 15px; }
+.wpp-topo small { display: block; font-size: 12px; color: #c9e8dd; }
+.wpp-avatar { width: 38px; height: 38px; border-radius: 50%; background: #ccebdc; color: #087259; display: grid; place-items: center; font-weight: 800; }
+.wpp-log { flex: 1; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 6px;
+  background-color: #efeae2; background-image: radial-gradient(rgba(0, 0, 0, .035) 1px, transparent 1px); background-size: 18px 18px; }
+.wpp-msg { position: relative; align-self: flex-start; max-width: 80%; padding: 7px 10px 6px; border-radius: 0 10px 10px 10px; background: white;
+  box-shadow: 0 1px .5px rgba(11, 20, 26, .13); font-size: 14px; line-height: 1.4; color: #111b21; overflow-wrap: anywhere; }
+.wpp-msg.eu { align-self: flex-end; background: #d9fdd3; border-radius: 10px 0 10px 10px; }
+.wpp-msg::before { content: ""; position: absolute; top: 0; left: -8px; border-style: solid; border-width: 0 8px 10px 0; border-color: transparent white transparent transparent; }
+.wpp-msg.eu::before { left: auto; right: -8px; border-width: 0 0 10px 8px; border-color: transparent transparent transparent #d9fdd3; }
+.wpp-hora { float: right; margin: 6px 0 -3px 10px; font-size: 11px; color: #667781; white-space: nowrap; }
+.wpp-msg.eu .wpp-hora { color: #53bdeb; }
+.wpp-acoes { display: flex; gap: 8px; margin-top: 8px; }
+.wpp-acoes button { padding: 6px 14px; border-radius: 999px; font-size: 13px; }
+.wpp-digitando { display: inline-flex; gap: 4px; padding: 4px 2px; }
+.wpp-digitando i { width: 7px; height: 7px; border-radius: 50%; background: #8696a0; animation: wpp-pulo 1.2s infinite ease-in-out; }
+.wpp-digitando i:nth-child(2) { animation-delay: .15s; }
+.wpp-digitando i:nth-child(3) { animation-delay: .3s; }
+@keyframes wpp-pulo { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-4px); opacity: 1; } }
+.wpp-aviso { margin: 0; padding: 6px 14px; font-size: 12px; background: #fff4e5; color: #8a5a00; }
+.wpp-barra { display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px; background: #f0f2f5; }
+.wpp-barra textarea { flex: 1; resize: none; border: 0; border-radius: 22px; padding: 11px 16px; max-height: 120px; background: white; font-size: 15px; line-height: 1.3; }
+.wpp-barra textarea:focus { outline: 2px solid #b7e4d3; }
+.wpp-botao { flex: none; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: #087c66; color: white; }
+.wpp-botao.ouvindo { background: #d93a3a; animation: wpp-gravando 1.2s infinite; }
+@keyframes wpp-gravando { 0% { box-shadow: 0 0 0 0 rgba(217, 58, 58, .5); } 70% { box-shadow: 0 0 0 12px rgba(217, 58, 58, 0); } 100% { box-shadow: 0 0 0 0 rgba(217, 58, 58, 0); } }
+@media (max-width: 700px) {
+  .wpp { height: calc(100dvh - 230px); border-radius: 12px; }
+  .wpp-msg { max-width: 88%; }
+}
