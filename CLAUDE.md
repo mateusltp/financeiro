@@ -24,7 +24,7 @@ Leia esses arquivos antes de desenhar qualquer coisa. Eles são a especificaçã
 - *Gastos do casal* (abas `Gastos 2026` e `Gastos 2027`): (1) compras divididas por 2; (2) gastos da Nathalia no cartão do Mateus, ela paga 100%; (3) gastos no cartão da Nathalia divididos, subtrai-se metade do total. Total = 1 + 2 − metade do 3. A aba 2026 tem formato antigo (extras positivos = 100% dela, negativos = já divididos).
 - *Despesas da casa*: ranking e detalhamento do mês.
 
-**Nathalia** (guia padrão ao abrir): cartões de salário, guardado, fatura atual, despesas da casa + compras conjuntas, parcelas do mês seguinte; planejamento por semana; lançamentos; "Adicionar gasto no cartão" (à vista ou parcelado, dividindo nas semanas do mês ou só na semana atual; apagável); "Atualizar fatura atual" manual com histórico; **chat com Gemini** que lê uma frase ("gastei 180 no posto"), mostra o que entendeu e só soma na fatura atual depois de confirmar (só à vista).
+**Nathalia** (guia padrão ao abrir): cartões de salário, guardado, fatura atual, despesas da casa + compras conjuntas, parcelas do mês seguinte; planejamento por semana; lançamentos; "Adicionar gasto no cartão" (à vista ou parcelado, dividindo nas semanas do mês ou só na semana atual; apagável); "Atualizar fatura atual" manual com histórico; **chat com Gemini** que lê uma frase ("gastei 180 no posto"), mostra o que entendeu e só soma na fatura atual depois de confirmar (só à vista no app antigo; no app novo, desde 2026-12-11, aceita parcelado: entra a 1ª parcela, descontada da semana atual, com botão Desfazer).
 
 **Fatura**: importa PDF da fatura do cartão (leitura no navegador com PDF.js), com filtros, painel de parcelas pendentes com barra de progresso e proteção contra importar o mesmo PDF duas vezes.
 
@@ -37,7 +37,7 @@ Leia esses arquivos antes de desenhar qualquer coisa. Eles são a especificaçã
 ## Decisões sobre os dados (2026-12-10)
 - **O app lê e grava só no Supabase.** As planilhas não são mais lidas a cada tela.
 - **O Mateus continua preenchendo a planilha dele.** O app é a parte visual, principalmente para a Nathalia.
-- **O banco é atualizado por upload de .xlsx** numa tela "Atualizar dados" (só o Mateus): o arquivo é lido no navegador, comparado com o banco e mostrado em prévia (novo, alterado, removido) antes de gravar. Subir o mesmo arquivo duas vezes não duplica nada.
+- **O banco é atualizado por upload de .xlsx** na tela "Atualizar dados", hoje dentro de **Configurações** (`/configuracoes`, só o Mateus, junto com o botão "Baixar backup" em .json): o arquivo é lido no navegador, comparado com o banco e mostrado em prévia (novo, alterado, removido) antes de gravar. Subir o mesmo arquivo duas vezes não duplica nada.
 - **Dono de cada dado:**
   - *Vem da planilha contas de casa (upload ou sincronização):* aba `Casa`, abas `Gastos AAAA`.
   - *Editado direto no Supabase pelo Mateus:* tabela `resumo_mes` (salário, guardado, despesas da casa, fatura atual). Ver a decisão de 2026-12-11 abaixo.
