@@ -26,7 +26,7 @@ export async function POST(request: Request): Promise<Response> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user || !isAllowedEmail(user.email)) return json({ ok: false, mensagem: "Entre de novo." }, 401);
   const { data: membro } = await supabase.from("membro").select("papel").eq("email", (user.email ?? "").toLowerCase()).maybeSingle();
-  if (membro?.papel !== "mateus") return json({ ok: false, mensagem: "Só o Mateus importa prints." }, 403);
+  if (!membro) return json({ ok: false, mensagem: "Sem acesso às contas." }, 403);
 
   let corpo: { imagens?: unknown; cartao?: unknown; mes?: unknown };
   try {

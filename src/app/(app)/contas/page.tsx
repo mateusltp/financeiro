@@ -8,7 +8,7 @@ export default function ContasPage({ searchParams }: PageProps<"/contas">) {
   return (
     <>
       <header className="page-header">
-        <div className="eyebrow">Só para o Mateus</div>
+        <div className="eyebrow">Mateus e Nathalia</div>
         <h1>Contas da casa</h1>
         <p className="muted">
           Renda, despesas, mercado, extras e gastos do casal de cada mês. O que a planilha calculava
@@ -28,9 +28,10 @@ const nomeMes = (mes: string) =>
 async function Contas({ searchParams }: { searchParams: PageProps<"/contas">["searchParams"] }) {
   const params = await searchParams;
   const supabase = await createClient();
+  // Aberta para os dois, por enquanto (o banco confere: interno.pode_editar_contas).
   const { data: { user } } = await supabase.auth.getUser();
   const { data: membro } = await supabase.from("membro").select("papel").eq("email", (user?.email ?? "").toLowerCase()).maybeSingle();
-  if (membro?.papel !== "mateus") return <p className="notice">Só o Mateus edita as contas da casa.</p>;
+  if (!membro) return <p className="notice">Sem acesso às contas da casa.</p>;
 
   const [casaQ, gastosQ] = await Promise.all([
     supabase.from("casa_mes").select("mes").order("mes"),
