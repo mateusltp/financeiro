@@ -75,34 +75,43 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
         <Card rotulo="Salário" valor={reais(resumo.salario)} />
         <Card rotulo="Quanto está sendo guardado" valor={reais(resumo.guardado)} />
       */}
-      <div className="cards three" aria-label="Resumo financeiro">
-        <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)}
-          acao={mes === hoje.slice(0, 7) ? <AtualizarFatura mes={mes} /> : undefined} />
-        <Card rotulo="Despesas de casa + compras conjuntas" valor={reais(resumo.despesas_casa)} nota={notaDespesas} />
-        <Card rotulo="Parcelas do próximo mês" valor={reais(parcelas)} nota={notaParcelas} />
-      </div>
-
-      {!plano.ok ? (
-        <p className="notice">{plano.aviso}</p>
-      ) : (
-        <>
-          <div className="cards">
-            <Card destaque alerta={estourou} rotulo={estourou ? "Semana estourada" : "Disponível na semana atual"}
-              valor={semanaAtual ? reais(semanaAtual.saldo) : "--"}
-              nota={!semanaAtual ? "Semana atual fora deste mês"
-                : (estourou ? `Passou ${reais(-semanaAtual.saldo)} do limite e sai das próximas semanas. ` : "") +
-                  `${dataBR(semanaAtual.inicio)} a ${dataBR(semanaAtual.fim)}`} />
-            <Card rotulo="Orçamento do mês" valor={reais(plano.orcamento)} nota="Salário − guardado − fatura inicial − casa" />
+      {(() => {
+        const fatura = (
+          <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)}
+            acao={mes === hoje.slice(0, 7) ? <AtualizarFatura mes={mes} /> : undefined} />
+        );
+        const casa = <Card rotulo="Despesas de casa + compras conjuntas" valor={reais(resumo.despesas_casa)} nota={notaDespesas} />;
+        const proximas = <Card rotulo="Parcelas do próximo mês" valor={reais(parcelas)} nota={notaParcelas} />;
+        if (!plano.ok) {
+          return (
+            <>
+              <div className="cards three" aria-label="Resumo financeiro">{fatura}{casa}{proximas}</div>
+              <p className="notice">{plano.aviso}</p>
+            </>
+          );
+        }
+        return (
+          <div className="resumo-topo">
+            <div className="cards quadrado" aria-label="Resumo financeiro">
+              <Card rotulo="Orçamento do mês" valor={reais(plano.orcamento)} nota="A conta está na calculadora ao lado" />
+              {casa}
+              <Card destaque alerta={estourou} rotulo={estourou ? "Semana estourada" : "Disponível na semana atual"}
+                valor={semanaAtual ? reais(semanaAtual.saldo) : "--"}
+                nota={!semanaAtual ? "Semana atual fora deste mês"
+                  : (estourou ? `Passou ${reais(-semanaAtual.saldo)} do limite e sai das próximas semanas. ` : "") +
+                    `${dataBR(semanaAtual.inicio)} a ${dataBR(semanaAtual.fim)}`} />
+              {fatura}
+              <div className="largo">{proximas}</div>
+            </div>
+            <Calculadora composicao={plano.composicao} orcamento={plano.orcamento} semanas={plano.semanas.length} />
           </div>
+        );
+      })()}
 
+      {plano.ok && (
+        <>
           <section className="panel">
             <h2>Quanto posso gastar?</h2>
-            <p className="muted">
-              Salário ***** − guardado **** − fatura inicial{" "}
-              {reais(plano.composicao.faturaInicial)} − casa {reais(plano.composicao.casa)} = {reais(plano.orcamento)}.
-              {plano.composicao.casaAtual !== plano.composicao.casa &&
-                ` A casa + compras mudou para ${reais(plano.composicao.casaAtual)} durante o mês; a diferença saiu da semana da mudança e das seguintes, e a metade das compras divididas no cartão dela voltou inteira na semana em que entrou (coluna Ajustes).`}
-            </p>
             <div className="table-wrap">
               <table aria-label="Planejamento semanal">
                 <thead>
@@ -149,6 +158,35 @@ function Card({ rotulo, valor, nota, destaque, alerta, acao }: {
       <strong>{valor}</strong>
       {nota && <small>{nota}</small>}
     </div>
+  );
+}
+
+// A conta do orçamento do mês, linha a linha, como numa calculadora.
+function Calculadora({ composicao, orcamento, semanas }: {
+  composicao: { faturaInicial: number; casa: number; casaAtual: number }; orcamento: number; semanas: number;
+}) {
+  const diferenca = composicao.casaAtual - composicao.casa;
+  return (
+    <section className="panel calculadora" aria-label="Como o orçamento do mês é calculado">
+      <h2>Como chegamos no orçamento</h2>
+      <div className="calc-visor">
+        <div className="calc-linha"><span><i /> Salário</span><b>*****</b></div>
+        <div className="calc-linha"><span><i>−</i> Guardado</span><b>****</b></div>
+        <div className="calc-linha"><span><i>−</i> Fatura inicial<small>valor no começo do mês</small></span><b>{reais(composicao.faturaInicial)}</b></div>
+        <div className="calc-linha"><span><i>−</i> Casa + compras<small>valor no começo do mês</small></span><b>{reais(composicao.casa)}</b></div>
+        <div className="calc-linha total"><span><i>=</i> Orçamento do mês</span><b>{reais(orcamento)}</b></div>
+        <div className="calc-linha divide"><span><i>÷</i> {semanas} semanas</span><b>≈ {reais(Math.floor(orcamento / semanas))}</b></div>
+      </div>
+      {diferenca !== 0 && (
+        <div className="calc-nota">
+          <strong>Mudou durante o mês</strong>
+          Casa + compras {diferenca > 0 ? "subiu" : "caiu"} para {reais(composicao.casaAtual)} ({diferenca > 0 ? "+" : "−"}
+          {reais(Math.abs(diferenca))}). O orçamento não muda: a diferença entra na coluna <em>Ajustes</em>, repartida da
+          semana da mudança em diante. A metade das compras divididas no cartão dela volta inteira na semana em que entrou.
+        </div>
+      )}
+      <p className="calc-rodape">Gastos da semana e mudanças na fatura também entram em <em>Ajustes</em>.</p>
+    </section>
   );
 }
 
