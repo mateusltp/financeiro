@@ -1,5 +1,8 @@
 import { ChatGastos } from "./chat";
 
+// Lançar escreve na planilha Google e sincroniza com o banco: pode levar alguns segundos.
+export const maxDuration = 60;
+
 export default function ChatPage() {
   return (
     <>

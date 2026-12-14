@@ -1,11 +1,11 @@
-// Baixa arquivos do Google Drive com uma conta de serviço (só leitura), sem biblioteca extra.
+// Baixa arquivos do Google Drive com uma conta de serviço, sem biblioteca extra.
 // A conta de serviço só enxerga os arquivos compartilhados com o e-mail dela.
 // Variável GOOGLE_SERVICE_ACCOUNT_JSON: o conteúdo inteiro do .json da chave (só no servidor).
 import { createSign } from "node:crypto";
 
 type ContaServico = { client_email: string; private_key: string; token_uri?: string };
 
-const ESCOPO = "https://www.googleapis.com/auth/drive.readonly";
+const ESCOPO_DRIVE = "https://www.googleapis.com/auth/drive.readonly";
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 function conta(): ContaServico {
@@ -22,12 +22,13 @@ function conta(): ContaServico {
 
 const b64url = (v: string | Buffer) => Buffer.from(v).toString("base64url");
 
-async function token(): Promise<string> {
+// Token de acesso da conta de serviço para um escopo (Drive só leitura, ou Sheets para escrever).
+export async function tokenGoogle(escopo: string): Promise<string> {
   const c = conta();
   const uri = c.token_uri ?? "https://oauth2.googleapis.com/token";
   const agora = Math.floor(Date.now() / 1000);
   const corpo = `${b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }))}.${b64url(JSON.stringify({
-    iss: c.client_email, scope: ESCOPO, aud: uri, iat: agora, exp: agora + 600,
+    iss: c.client_email, scope: escopo, aud: uri, iat: agora, exp: agora + 600,
   }))}`;
   const assinatura = createSign("RSA-SHA256").update(corpo).sign(c.private_key);
   const r = await fetch(uri, {
@@ -47,7 +48,7 @@ export type ArquivoDrive = { nome: string; bytes: ArrayBuffer; modificado: strin
 
 // Planilha Google é exportada como .xlsx; arquivo .xlsx é baixado como está.
 export async function baixarComoXlsx(id: string): Promise<ArquivoDrive> {
-  const auth = { authorization: `Bearer ${await token()}` };
+  const auth = { authorization: `Bearer ${await tokenGoogle(ESCOPO_DRIVE)}` };
   const api = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}`;
   const meta = await fetch(`${api}?fields=name,mimeType,modifiedTime&supportsAllDrives=true`, { headers: auth, cache: "no-store" });
   if (meta.status === 404) throw new Error(`Arquivo ${id} não encontrado. Ele foi compartilhado com a conta de serviço?`);

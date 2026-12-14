@@ -175,6 +175,11 @@ details.secao > .table-wrap { margin-bottom: 22px; }
 .wpp-msg.eu .wpp-hora { color: #53bdeb; }
 .wpp-acoes { display: flex; gap: 8px; margin-top: 8px; }
 .wpp-acoes button { padding: 6px 14px; border-radius: 999px; font-size: 13px; }
+.wpp-opcoes { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.wpp-opcao { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: #667781; }
+.wpp-opcao span { min-width: 52px; }
+.wpp-opcao button { padding: 4px 12px; border-radius: 999px; font-size: 12px; background: #f0f2f5; color: #111b21; border: 1px solid #d1d7db; }
+.wpp-opcao button.ativo { background: #d9fdd3; border-color: #25d366; font-weight: 600; }
 .wpp-digitando { display: inline-flex; gap: 4px; padding: 4px 2px; }
 .wpp-digitando i { width: 7px; height: 7px; border-radius: 50%; background: #8696a0; animation: wpp-pulo 1.2s infinite ease-in-out; }
 .wpp-digitando i:nth-child(2) { animation-delay: .15s; }

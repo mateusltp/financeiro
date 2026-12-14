@@ -2,10 +2,9 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { reais } from "@/lib/dinheiro";
-import { hojeSP } from "@/lib/datas";
-import { saldoSemanaAtual } from "./acoes";
+import type { Cartao, Divisao } from "@/lib/chat/entender-gasto";
+import { desfazerGastoChat, lancarGastoChat, saldoSemanaAtual, type Lancamento } from "./acoes";
 
 type Msg = {
   id: number;
@@ -15,15 +14,36 @@ type Msg = {
   digitando?: boolean;
   gasto?: Gasto & { estado: "pergunta" | "gravando" | "feito" | "cancelado" };
   // Mensagem "Pronto": guarda o gasto lançado para o botão Desfazer.
-  lancado?: Gasto & { id: string; estado: "feito" | "desfazendo" | "desfeito" };
+  lancado?: Gasto & { lancamento: Lancamento; estado: "feito" | "desfazendo" | "desfeito" };
 };
-type Gasto = { descricao: string; valor: number; parcelas: number };
+type Gasto = { descricao: string; valor: number; parcelas: number; cartao: Cartao; divisao: Divisao };
 
 // A primeira parcela leva o resto da divisão (mesma regra do banco, lancar_gasto_cartao).
 const primeiraParcela = (g: Gasto) => g.valor - Math.floor(g.valor / g.parcelas) * (g.parcelas - 1);
 const comoPaga = (g: Gasto) => g.parcelas > 1
   ? `${reais(g.valor)} em ${g.parcelas}x (1ª parcela de ${reais(primeiraParcela(g))})`
   : `${reais(g.valor)} à vista`;
+const metadeDe = (c: number) => Math.round(c / 2);
+const rotulo = (g: Gasto) => `cartão ${g.cartao === "nathalia" ? "da Nathalia" : "do Mateus"}, ${g.divisao === "dividido" ? "dividido" : "só seu"}`;
+
+// O que acontece ao confirmar, conforme o cartão e a divisão.
+function comoFica(g: Gasto): string {
+  const p = primeiraParcela(g);
+  const quanto = g.parcelas > 1 ? `A 1ª parcela (${reais(p)})` : reais(g.valor);
+  const cada = g.parcelas > 1 ? " por mês" : "";
+  if (g.cartao === "nathalia" && g.divisao === "dela") return `${quanto} entra na fatura atual e sai da semana. Não vai para a planilha.`;
+  if (g.cartao === "nathalia") {
+    return `${quanto} entra na fatura atual. A metade do Mateus volta, então saem ${reais(p - metadeDe(p))} da semana. ` +
+      `Vai para a planilha em "Cartão da Nathalia".`;
+  }
+  if (g.divisao === "dividido") {
+    return `Sua metade (${reais(metadeDe(p))}${cada}) entra nas despesas de casa + compras, repartida nas semanas que faltam. ` +
+      `Vai para a planilha em "Compras divididas". A fatura atual não muda.`;
+  }
+  return `${reais(p)}${cada} entra nas despesas de casa + compras, repartido nas semanas que faltam. ` +
+    `Vai para a planilha em "Cartão do Mateus". A fatura atual não muda.`;
+}
+
 const textoSaldo = (r: { saldo: number } | null) => !r ? ""
   : r.saldo < 0 ? ` ⚠️ A semana passou ${reais(-r.saldo)} do limite.`
   : ` Sobram ${reais(r.saldo)} na semana.`;
@@ -46,10 +66,13 @@ function construtorVoz(): ConstrutorReconhecimento | null {
 }
 const useTemVoz = () => useSyncExternalStore(() => () => {}, () => construtorVoz() !== null, () => false);
 
+const textoPergunta = (g: Gasto) => `Entendi: ${g.descricao}, ${comoPaga(g)}, ${rotulo(g)}. ${comoFica(g)} Confirma?`;
+
 const agora = () => new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
-const BOAS_VINDAS = "Oi! Me conta o que você gastou, por escrito ou pelo microfone. Por exemplo: \"gastei 180 no posto\" " +
-  "ou \"tênis 600 em 3x\". Eu mostro o que entendi e só somo na fatura atual depois que você confirmar. " +
+const BOAS_VINDAS = "Oi! Me conta o que você gastou, por escrito ou pelo microfone. Por exemplo: \"gastei 180 no posto\", " +
+  "\"tênis 600 em 3x\" ou \"presente de 100 no cartão do Mateus, só meu\". Sem dizer nada, entendo cartão da Nathalia, dividido. " +
+  "Eu mostro o que entendi e só lanço (na fatura atual e na planilha) depois que você confirmar. " +
   "Nas compras parceladas, entra na fatura atual só a 1ª parcela.";
 
 // Chat de lançamentos no estilo WhatsApp: o Gemini lê a frase, a tela mostra o que entendeu
@@ -90,8 +113,9 @@ export function ChatGastos() {
       const r = (await resp.json()) as ({ ok: true } & Gasto) | { ok: false; mensagem: string };
       if (!r.ok) responder(id, { texto: r.mensagem });
       else {
-        const g = { descricao: r.descricao, valor: r.valor, parcelas: r.parcelas || 1 };
-        responder(id, { texto: `Entendi: ${g.descricao}, ${comoPaga(g)}. Somo na fatura atual?`, gasto: { ...g, estado: "pergunta" } });
+        const g: Gasto = { descricao: r.descricao, valor: r.valor, parcelas: r.parcelas || 1,
+          cartao: r.cartao === "mateus" ? "mateus" : "nathalia", divisao: r.divisao === "dela" ? "dela" : "dividido" };
+        responder(id, { texto: textoPergunta(g), gasto: { ...g, estado: "pergunta" } });
       }
     } catch {
       responder(id, { texto: "Não consegui falar com o servidor. Tente de novo." });
@@ -104,38 +128,47 @@ export function ChatGastos() {
     if (!m.gasto) return;
     const g = m.gasto;
     mudar(m.id, { gasto: { ...g, estado: "gravando" } });
-    const { data, error } = await createClient().rpc("lancar_gasto_cartao", {
-      p_mes: hojeSP().slice(0, 7), p_descricao: g.descricao, p_total: g.valor, p_parcelas: g.parcelas,
-      p_desconto: "semana", p_origem: "chat",
-    });
-    if (error) {
-      mudar(m.id, { texto: `${error.message} Somo na fatura atual?`, gasto: { ...g, estado: "pergunta" } });
+    const r = await lancarGastoChat({ descricao: g.descricao, valor: g.valor, parcelas: g.parcelas, cartao: g.cartao, divisao: g.divisao })
+      .catch(() => ({ ok: false as const, mensagem: "Não consegui falar com o servidor." }));
+    if (!r.ok) {
+      mudar(m.id, { texto: `${r.mensagem} Tento de novo?`, gasto: { ...g, estado: "pergunta" } });
       return;
     }
-    const lancado = (data as { id: string; parcela: number }[])[0];
-    mudar(m.id, { texto: `Entendi: ${g.descricao}, ${comoPaga(g)}.`, gasto: { ...g, estado: "feito" } });
+    const l = r.lancamento;
+    mudar(m.id, { texto: `Entendi: ${g.descricao}, ${comoPaga(g)}, ${rotulo(g)}.`, gasto: { ...g, estado: "feito" } });
     const saldo = await saldoSemanaAtual().catch(() => null);
-    const quanto = g.parcelas > 1 ? `1ª parcela de ${reais(lancado.parcela)}` : reais(g.valor);
-    acrescentar(`Pronto ✅ ${quanto} somado à fatura atual (${g.descricao}).${textoSaldo(saldo)}`,
-      { lancado: { descricao: g.descricao, valor: g.valor, parcelas: g.parcelas, id: lancado.id, estado: "feito" } });
+    const partes: string[] = [];
+    if (l.id) partes.push(`${g.parcelas > 1 ? `1ª parcela de ${reais(l.parcela ?? 0)}` : reais(g.valor)} somado à fatura atual`);
+    if (l.planilha.length) partes.push("lançado na planilha");
+    const aviso = l.planilha.length && !r.sincronizado ? " A planilha entra nas contas do app na sincronização da noite." : "";
+    acrescentar(`Pronto ✅ ${g.descricao}: ${partes.join(" e ")}.${aviso}${textoSaldo(saldo)}`,
+      { lancado: { ...g, lancamento: l, estado: "feito" } });
     router.refresh();
   }
 
-  // Desfazer: apaga o gasto lançado e devolve o valor à fatura atual (excluir_gasto_cartao).
+  // Desfazer: apaga a linha da planilha e devolve o valor à fatura atual.
   async function desfazer(m: Msg) {
     if (!m.lancado) return;
     const l = m.lancado;
     mudar(m.id, { lancado: { ...l, estado: "desfazendo" } });
-    const { error } = await createClient().rpc("excluir_gasto_cartao", { p_id: l.id });
-    if (error) {
+    const r = await desfazerGastoChat(l.lancamento).catch(() => ({ ok: false as const, mensagem: "Não consegui falar com o servidor." }));
+    if (!r.ok) {
       mudar(m.id, { lancado: { ...l, estado: "feito" } });
-      acrescentar(`Não consegui desfazer: ${error.message}`);
+      acrescentar(`Não consegui desfazer: ${r.mensagem}`);
       return;
     }
     mudar(m.id, { lancado: { ...l, estado: "desfeito" } });
     const saldo = await saldoSemanaAtual().catch(() => null);
-    acrescentar(`Desfeito ↩️ ${l.descricao} saiu da fatura atual.${textoSaldo(saldo)}`);
+    const onde = [l.lancamento.id && "da fatura atual", l.lancamento.planilha.length && "da planilha"].filter(Boolean).join(" e ");
+    acrescentar(`Desfeito ↩️ ${l.descricao} saiu ${onde}.${textoSaldo(saldo)}`);
     router.refresh();
+  }
+
+  // Troca o cartão ou a divisão antes de confirmar.
+  function ajustar(m: Msg, mudanca: Partial<Gasto>) {
+    if (!m.gasto || m.gasto.estado !== "pergunta") return;
+    const g = { ...m.gasto, ...mudanca };
+    mudar(m.id, { texto: textoPergunta(g), gasto: g });
   }
 
   function cancelar(m: Msg) {
@@ -194,7 +227,7 @@ export function ChatGastos() {
         <div className="wpp-avatar" aria-hidden="true">F</div>
         <div>
           <strong>Financeiro</strong>
-          <small>{ocupado ? "digitando..." : ouvindo ? "ouvindo você..." : "lança gastos na fatura atual"}</small>
+          <small>{ocupado ? "digitando..." : ouvindo ? "ouvindo você..." : "lança gastos na fatura e na planilha"}</small>
         </div>
       </div>
 
@@ -206,6 +239,14 @@ export function ChatGastos() {
             ) : (
               <>
                 <span className="wpp-texto">{m.texto}</span>
+                {m.gasto && (m.gasto.estado === "pergunta" || m.gasto.estado === "gravando") && (
+                  <div className="wpp-opcoes">
+                    <Opcoes rotulo="Cartão" valor={m.gasto.cartao} desativado={m.gasto.estado === "gravando"}
+                      opcoes={[["nathalia", "Nathalia"], ["mateus", "Mateus"]]} onEscolher={(cartao) => ajustar(m, { cartao })} />
+                    <Opcoes rotulo="Divisão" valor={m.gasto.divisao} desativado={m.gasto.estado === "gravando"}
+                      opcoes={[["dividido", "Dividido"], ["dela", "Só meu"]]} onEscolher={(divisao) => ajustar(m, { divisao })} />
+                  </div>
+                )}
                 {m.gasto && (m.gasto.estado === "pergunta" || m.gasto.estado === "gravando") && (
                   <div className="wpp-acoes">
                     <button type="button" onClick={() => cancelar(m)} disabled={m.gasto.estado === "gravando"}>Cancelar</button>
@@ -248,6 +289,20 @@ export function ChatGastos() {
           </button>
         )}
       </form>
+    </div>
+  );
+}
+
+function Opcoes<T extends string>({ rotulo, valor, opcoes, onEscolher, desativado }: {
+  rotulo: string; valor: T; opcoes: [T, string][]; onEscolher: (v: T) => void; desativado?: boolean;
+}) {
+  return (
+    <div className="wpp-opcao" role="group" aria-label={rotulo}>
+      <span>{rotulo}</span>
+      {opcoes.map(([v, nome]) => (
+        <button key={v} type="button" aria-pressed={valor === v} className={valor === v ? "ativo" : ""}
+          disabled={desativado} onClick={() => onEscolher(v)}>{nome}</button>
+      ))}
     </div>
   );
 }
