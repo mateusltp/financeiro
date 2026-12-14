@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { reais } from "@/lib/dinheiro";
 import type { CompraLida, RespostaPrint } from "@/app/api/print/route";
-import { importarPrint, type CompraParaImportar } from "./acoes";
+import { importarPrint, type CompraParaImportar } from "./print-acoes";
 
 type Destino = CompraParaImportar["destino"];
 type Linha = CompraLida & { k: number; destino: Destino };
