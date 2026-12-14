@@ -12,7 +12,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { somarMeses } from "@/lib/datas";
 import { secoesGastosCasal, type ItemGastos } from "@/lib/casa/gastos-casal";
 
-export type DespesasCalculadas = { total: number; casa: number; compras: number; extras: number; mesPlanilha: string };
+// creditoCartao: metade das compras divididas no cartão da Nathalia (já descontada de "compras").
+export type DespesasCalculadas = {
+  total: number; casa: number; compras: number; extras: number; creditoCartao: number; mesPlanilha: string;
+};
 
 const LINHA_GASTOS = /^gastos\s*20\d{2}$/i;
 
@@ -27,21 +30,23 @@ export async function despesasDaPlanilha(supabase: SupabaseClient, mes: string):
   if (casaQ.error || gastosMesQ.error || itensQ.error || extrasQ.error) return null;
   const casa = casaQ.data?.parte_nathalia ?? null;
   if (casa === null) return null;
-  const compras = gastosMesQ.data
-    ? secoesGastosCasal(gastosMesQ.data.formato as "secoes" | "antigo", (itensQ.data ?? []) as ItemGastos[]).total
-    : 0;
+  const secoes = gastosMesQ.data
+    ? secoesGastosCasal(gastosMesQ.data.formato as "secoes" | "antigo", (itensQ.data ?? []) as ItemGastos[])
+    : null;
+  const compras = secoes?.total ?? 0;
+  const creditoCartao = -(secoes?.secoes.find((s) => s.chave === "cartaoNathalia")?.subtotal ?? 0);
   const extras = (extrasQ.data ?? [])
     .filter((l) => !LINHA_GASTOS.test(l.rotulo.trim()))
     .reduce((t, l) => t + Number(l.valor ?? 0), 0);
-  return { total: casa + compras + extras, casa, compras, extras, mesPlanilha };
+  return { total: casa + compras + extras, casa, compras, extras, creditoCartao, mesPlanilha };
 }
 
-// Valor que vale para o mês: o da planilha ou, sem bloco, o digitado no resumo_mes.
-export async function despesasDoMes(supabase: SupabaseClient, mes: string): Promise<number | null> {
+// Valor que vale para o mês: o da planilha ou, sem bloco, o digitado no resumo_mes (sem crédito do cartão).
+export async function despesasDoMes(supabase: SupabaseClient, mes: string): Promise<{ valor: number; credito: number } | null> {
   const calculado = await despesasDaPlanilha(supabase, mes);
-  if (calculado) return calculado.total;
+  if (calculado) return { valor: calculado.total, credito: calculado.creditoCartao };
   const { data } = await supabase.from("resumo_mes").select("despesas_casa").eq("mes", mes).maybeSingle();
-  return data?.despesas_casa == null ? null : Number(data.despesas_casa);
+  return data?.despesas_casa == null ? null : { valor: Number(data.despesas_casa), credito: 0 };
 }
 
 // Grava no histórico o valor do mês atual e do seguinte, quando mudou desde o último registro.
@@ -50,13 +55,13 @@ export async function registrarDespesas(supabase: SupabaseClient, hoje: string):
   const mesAtual = hoje.slice(0, 7);
   const gravados: string[] = [];
   for (const mes of [mesAtual, somarMeses(mesAtual, 1)]) {
-    const valor = await despesasDoMes(supabase, mes);
-    if (valor === null) continue;
-    const { data: ultimo, error } = await supabase.from("despesas_historico").select("valor")
+    const atual = await despesasDoMes(supabase, mes);
+    if (atual === null) continue;
+    const { data: ultimo, error } = await supabase.from("despesas_historico").select("valor, credito_cartao")
       .eq("mes", mes).order("id", { ascending: false }).limit(1).maybeSingle();
     if (error) throw new Error(`Histórico de despesas: ${error.message}`);
-    if (ultimo && Number(ultimo.valor) === valor) continue;
-    const ins = await supabase.from("despesas_historico").insert({ mes, data: hoje, valor });
+    if (ultimo && Number(ultimo.valor) === atual.valor && Number(ultimo.credito_cartao) === atual.credito) continue;
+    const ins = await supabase.from("despesas_historico").insert({ mes, data: hoje, valor: atual.valor, credito_cartao: atual.credito });
     if (ins.error) throw new Error(`Histórico de despesas: ${ins.error.message}`);
     gravados.push(mes);
   }

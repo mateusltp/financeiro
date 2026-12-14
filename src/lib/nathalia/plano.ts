@@ -4,7 +4,9 @@
 // Mudanças posteriores na fatura saem só da semana em que aconteceram.
 // Gastos lançados pelo app saem da semana ou são divididos, conforme o desconto escolhido.
 // Despesas de casa + compras conjuntas: vale o valor do início do mês; uma mudança no meio do mês
-// (planilha atualizada) é repartida entre a semana em que aconteceu e as que faltam.
+// (planilha atualizada) é repartida entre a semana em que aconteceu e as que faltam. A exceção é o crédito
+// das compras divididas no cartão da Nathalia: ela já pagou a compra cheia na fatura daquela semana, então a
+// metade volta inteira na semana em que a compra entra na planilha.
 import { segundasDoMes, somarDias } from "@/lib/datas";
 
 export type Resumo = {
@@ -18,7 +20,8 @@ export type Resumo = {
 export type RegistroFatura = { data: string; valor_novo: number; gasto: number };
 export type GastoLancado = { data: string; parcela: number; desconto: "semana" | "dividir" };
 // Valores de despesas de casa + compras conjuntas registrados ao longo do tempo, em ordem.
-export type RegistroDespesas = { data: string; valor: number };
+// credito_cartao: metade das compras divididas no cartão dela; nulo em registros antigos (desconhecido).
+export type RegistroDespesas = { data: string; valor: number; credito_cartao?: number | null };
 
 export type Semana = {
   inicio: string;
@@ -42,6 +45,7 @@ export type Plano =
 export function planoSemanal(
   mes: string, hoje: string, resumo: Resumo, historico: RegistroFatura[], gastos: GastoLancado[],
   historicoDespesas: RegistroDespesas[] = [],
+  creditoCartaoAtual = 0,
 ): Plano {
   const { salario, guardado, fatura_atual, despesas_casa } = resumo;
   if (salario === null || guardado === null || fatura_atual === null || despesas_casa === null) {
@@ -98,16 +102,23 @@ export function planoSemanal(
   // Despesas de casa: o valor atual ainda não registrado conta como mudança de hoje (como na fatura).
   const regDespesas = [...historicoDespesas];
   const ultimaDespesa = regDespesas[regDespesas.length - 1];
-  if (hoje <= ultimoDia && (!ultimaDespesa || ultimaDespesa.valor !== despesas_casa)) {
-    regDespesas.push({ data: hoje, valor: despesas_casa });
+  if (hoje <= ultimoDia && (!ultimaDespesa || ultimaDespesa.valor !== despesas_casa
+    || (ultimaDespesa.credito_cartao ?? creditoCartaoAtual) !== creditoCartaoAtual)) {
+    regDespesas.push({ data: hoje, valor: despesas_casa, credito_cartao: creditoCartaoAtual });
   }
-  let casaInicial = regDespesas.length ? regDespesas[0].valor : despesas_casa;
-  regDespesas.forEach((r) => { if (r.data < segundas[0]) casaInicial = r.valor; });
-  let casaAnterior = casaInicial;
+  let inicial: RegistroDespesas = regDespesas.length ? regDespesas[0] : { data: hoje, valor: despesas_casa };
+  regDespesas.forEach((r) => { if (r.data < segundas[0]) inicial = r; });
+  const casaInicial = inicial.valor;
+  let despesaAnterior = inicial;
   regDespesas.forEach((r) => {
     if (r.data < segundas[0]) return;
-    if (r.valor !== casaAnterior) repartir(r.valor - casaAnterior, semanaDe(r.data));
-    casaAnterior = r.valor;
+    const semana = semanaDe(r.data);
+    // Crédito novo do cartão dela: volta todo nesta semana. Sem o crédito de um dos lados, conta tudo como "outras".
+    const credito = r.credito_cartao != null && despesaAnterior.credito_cartao != null ? r.credito_cartao - despesaAnterior.credito_cartao : 0;
+    const outras = r.valor - despesaAnterior.valor + credito; // despesas = outras − crédito
+    if (outras) repartir(outras, semana);
+    if (credito) ajustes[semana] -= credito;
+    despesaAnterior = r;
   });
 
   const orcamento = salario - guardado - base - casaInicial;

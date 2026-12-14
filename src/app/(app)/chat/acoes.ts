@@ -16,12 +16,12 @@ export async function saldoSemanaAtual(): Promise<{ saldo: number } | null> {
     supabase.from("fatura_atual_historico").select("data, valor_novo, gasto").eq("mes", mes).order("id"),
     supabase.from("gasto_cartao").select("data, parcela, desconto").eq("mes", mes).order("criado_em"),
     despesasDaPlanilha(supabase, mes),
-    supabase.from("despesas_historico").select("data, valor").eq("mes", mes).order("id"),
+    supabase.from("despesas_historico").select("data, valor, credito_cartao").eq("mes", mes).order("id"),
   ]);
   if (resumoQ.error || historicoQ.error || gastosQ.error || !resumoQ.data) return null;
   const resumo = { ...resumoQ.data, despesas_casa: despesas?.total ?? resumoQ.data.despesas_casa };
   const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], (gastosQ.data ?? []) as GastoLancado[],
-    histDespesasQ.data ?? []);
+    histDespesasQ.data ?? [], despesas?.creditoCartao ?? 0);
   const semana = plano.ok ? plano.semanas.find((s) => s.atual) : undefined;
   return semana ? { saldo: semana.saldo } : null;
 }

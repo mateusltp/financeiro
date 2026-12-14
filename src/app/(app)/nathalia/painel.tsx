@@ -25,7 +25,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     supabase.from("fatura").select("mes").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_item").select("tipo, titular, parcela, valor").eq("mes", mes),
     despesasDaPlanilha(supabase, mes),
-    supabase.from("despesas_historico").select("data, valor").eq("mes", mes).order("id"),
+    supabase.from("despesas_historico").select("data, valor, credito_cartao").eq("mes", mes).order("id"),
   ]);
   const erro = [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, histDespesasQ].find((q) => q.error)?.error;
   if (erro) {
@@ -46,7 +46,8 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
       ` (planilha, bloco de ${mesCurto(despesas.mesPlanilha)})`
     : "Valor digitado no Supabase (sem bloco na planilha)";
   const gastos = (gastosQ.data ?? []) as Gasto[];
-  const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], gastos, histDespesasQ.data ?? []);
+  const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], gastos, histDespesasQ.data ?? [],
+    despesas?.creditoCartao ?? 0);
   const semanaAtual = plano.ok ? plano.semanas.find((s) => s.atual) : undefined;
   const estourou = semanaAtual ? semanaAtual.saldo < 0 : false;
   // Lembrete: no mês corrente, enquanto a fatura não foi atualizada pelo botão (histórico "manual").
@@ -100,7 +101,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
               Salário ***** − guardado **** − fatura inicial{" "}
               {reais(plano.composicao.faturaInicial)} − casa {reais(plano.composicao.casa)} = {reais(plano.orcamento)}.
               {plano.composicao.casaAtual !== plano.composicao.casa &&
-                ` A casa + compras mudou para ${reais(plano.composicao.casaAtual)} durante o mês; a diferença saiu da semana da mudança e das seguintes (coluna Ajustes).`}
+                ` A casa + compras mudou para ${reais(plano.composicao.casaAtual)} durante o mês; a diferença saiu da semana da mudança e das seguintes, e a metade das compras divididas no cartão dela voltou inteira na semana em que entrou (coluna Ajustes).`}
             </p>
             <div className="table-wrap">
               <table aria-label="Planejamento semanal">
