@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, somarMeses } from "@/lib/datas";
 import { EditorContas, type DadosMes } from "./editor";
+import { ImportarPrint } from "./importar-print";
 
 export default function ContasPage({ searchParams }: PageProps<"/contas">) {
   return (
@@ -47,9 +48,12 @@ async function Contas({ searchParams }: { searchParams: PageProps<"/contas">["se
 
   const dados = await carregarMes(supabase, mes, mesesCasa);
   if ("erro" in dados) return <p className="notice" data-error="true">{dados.erro}</p>;
+  const opcoes = meses.map((m) => ({ valor: m, nome: nomeMes(m) + (mesesCasa.includes(m) ? "" : " (novo)") }));
   return (
-    <EditorContas key={`${mes}|${dados.versao}`} dados={dados}
-      meses={meses.map((m) => ({ valor: m, nome: nomeMes(m) + (mesesCasa.includes(m) ? "" : " (novo)") }))} />
+    <>
+      <ImportarPrint key={mes} mes={mes} meses={opcoes} />
+      <EditorContas key={`${mes}|${dados.versao}`} dados={dados} meses={opcoes} />
+    </>
   );
 }
 
