@@ -2,7 +2,7 @@
 -- Para voltar a ser só do Mateus, basta trocar eh_membro() por eh_mateus() em interno.pode_editar_contas
 -- (e as checagens de papel na tela: contas/page.tsx, api/print/route.ts e o menu).
 
-create function interno.pode_editar_contas() returns boolean
+create or replace function interno.pode_editar_contas() returns boolean
 language sql stable security definer set search_path = public as $$ select eh_membro() $$;
 revoke execute on function interno.pode_editar_contas from public, anon, authenticated;
 
