@@ -31,17 +31,17 @@ function comoFica(g: Gasto): string {
   const p = primeiraParcela(g);
   const quanto = g.parcelas > 1 ? `A 1ª parcela (${reais(p)})` : reais(g.valor);
   const cada = g.parcelas > 1 ? " por mês" : "";
-  if (g.cartao === "nathalia" && g.divisao === "dela") return `${quanto} entra na fatura atual e sai da semana. Não vai para a planilha.`;
+  if (g.cartao === "nathalia" && g.divisao === "dela") return `${quanto} entra na fatura atual e sai da semana. Não entra nos gastos do casal.`;
   if (g.cartao === "nathalia") {
     return `${quanto} entra na fatura atual. A metade do Mateus volta, então saem ${reais(p - metadeDe(p))} da semana. ` +
-      `Vai para a planilha em "Cartão da Nathalia".`;
+      `Entra nos gastos do casal em "Cartão da Nathalia".`;
   }
   if (g.divisao === "dividido") {
     return `Sua metade (${reais(metadeDe(p))}${cada}) entra nas despesas de casa + compras, repartida nas semanas que faltam. ` +
-      `Vai para a planilha em "Compras divididas". A fatura atual não muda.`;
+      `Entra nos gastos do casal em "Compras divididas". A fatura atual não muda.`;
   }
   return `${reais(p)}${cada} entra nas despesas de casa + compras, repartido nas semanas que faltam. ` +
-    `Vai para a planilha em "Cartão do Mateus". A fatura atual não muda.`;
+    `Entra nos gastos do casal em "Cartão do Mateus". A fatura atual não muda.`;
 }
 
 const textoSaldo = (r: { saldo: number } | null) => !r ? ""
@@ -72,7 +72,7 @@ const agora = () => new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", mi
 
 const BOAS_VINDAS = "Oi! Me conta o que você gastou, por escrito ou pelo microfone. Por exemplo: \"gastei 180 no posto\", " +
   "\"tênis 600 em 3x\" ou \"presente de 100 no cartão do Mateus, só meu\". Sem dizer nada, entendo cartão da Nathalia, dividido. " +
-  "Eu mostro o que entendi e só lanço (na fatura atual e na planilha) depois que você confirmar. " +
+  "Eu mostro o que entendi e só lanço (na fatura atual e nos gastos do casal) depois que você confirmar. " +
   "Nas compras parceladas, entra na fatura atual só a 1ª parcela.";
 
 // Chat de lançamentos no estilo WhatsApp: o Gemini lê a frase, a tela mostra o que entendeu
@@ -139,14 +139,13 @@ export function ChatGastos() {
     const saldo = await saldoSemanaAtual().catch(() => null);
     const partes: string[] = [];
     if (l.id) partes.push(`${g.parcelas > 1 ? `1ª parcela de ${reais(l.parcela ?? 0)}` : reais(g.valor)} somado à fatura atual`);
-    if (l.planilha.length) partes.push("lançado na planilha");
-    const aviso = l.planilha.length && !r.sincronizado ? " A planilha entra nas contas do app na sincronização da noite." : "";
-    acrescentar(`Pronto ✅ ${g.descricao}: ${partes.join(" e ")}.${aviso}${textoSaldo(saldo)}`,
+    if (l.casal) partes.push("lançado nos gastos do casal");
+    acrescentar(`Pronto ✅ ${g.descricao}: ${partes.join(" e ")}.${textoSaldo(saldo)}`,
       { lancado: { ...g, lancamento: l, estado: "feito" } });
     router.refresh();
   }
 
-  // Desfazer: apaga a linha da planilha e devolve o valor à fatura atual.
+  // Desfazer: tira dos gastos do casal e devolve o valor à fatura atual.
   async function desfazer(m: Msg) {
     if (!m.lancado) return;
     const l = m.lancado;
@@ -159,7 +158,7 @@ export function ChatGastos() {
     }
     mudar(m.id, { lancado: { ...l, estado: "desfeito" } });
     const saldo = await saldoSemanaAtual().catch(() => null);
-    const onde = [l.lancamento.id && "da fatura atual", l.lancamento.planilha.length && "da planilha"].filter(Boolean).join(" e ");
+    const onde = [l.lancamento.id && "da fatura atual", l.lancamento.casal && "dos gastos do casal"].filter(Boolean).join(" e ");
     acrescentar(`Desfeito ↩️ ${l.descricao} saiu ${onde}.${textoSaldo(saldo)}`);
     router.refresh();
   }
@@ -227,7 +226,7 @@ export function ChatGastos() {
         <div className="wpp-avatar" aria-hidden="true">F</div>
         <div>
           <strong>Financeiro</strong>
-          <small>{ocupado ? "digitando..." : ouvindo ? "ouvindo você..." : "lança gastos na fatura e na planilha"}</small>
+          <small>{ocupado ? "digitando..." : ouvindo ? "ouvindo você..." : "lança gastos na fatura e nos gastos do casal"}</small>
         </div>
       </div>
 

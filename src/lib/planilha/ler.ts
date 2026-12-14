@@ -7,7 +7,7 @@ export type Celula = number | string | Date | boolean | null | undefined;
 export type Grade = Celula[][]; // grade[linha][coluna], começando em 0
 export type Pasta = Record<string, Grade>;
 
-export const MESES = [
+const MESES = [
   "janeiro", "fevereiro", "marco", "abril", "maio", "junho",
   "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
 ];

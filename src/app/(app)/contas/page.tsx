@@ -1,0 +1,93 @@
+import { Suspense } from "react";
+import { createClient } from "@/lib/supabase/server";
+import { hojeSP, somarMeses } from "@/lib/datas";
+import { EditorContas, type DadosMes } from "./editor";
+
+export default function ContasPage({ searchParams }: PageProps<"/contas">) {
+  return (
+    <>
+      <header className="page-header">
+        <div className="eyebrow">Só para o Mateus</div>
+        <h1>Contas da casa</h1>
+        <p className="muted">
+          Renda, despesas, mercado, extras e gastos do casal de cada mês. O que a planilha calculava
+          (parte de cada um, Gastos, Pix) o app calcula ao salvar.
+        </p>
+      </header>
+      <Suspense fallback={<p className="muted">Carregando as contas...</p>}>
+        <Contas searchParams={searchParams} />
+      </Suspense>
+    </>
+  );
+}
+
+const nomeMes = (mes: string) =>
+  new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+
+async function Contas({ searchParams }: { searchParams: PageProps<"/contas">["searchParams"] }) {
+  const params = await searchParams;
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  const { data: membro } = await supabase.from("membro").select("papel").eq("email", (user?.email ?? "").toLowerCase()).maybeSingle();
+  if (membro?.papel !== "mateus") return <p className="notice">Só o Mateus edita as contas da casa.</p>;
+
+  const [casaQ, gastosQ] = await Promise.all([
+    supabase.from("casa_mes").select("mes").order("mes"),
+    supabase.from("gastos_casal_mes").select("mes").order("mes"),
+  ]);
+  if (casaQ.error || gastosQ.error) return <p className="notice" data-error="true">{(casaQ.error ?? gastosQ.error)!.message}</p>;
+  const mesesCasa = (casaQ.data ?? []).map((m) => m.mes as string);
+  const atual = hojeSP().slice(0, 7);
+  // Meses que existem, mais o seguinte ao último (para criar) e o que a Nathalia paga agora.
+  const ultimo = mesesCasa.at(-1) ?? atual;
+  const meses = [...new Set([...mesesCasa, ...(gastosQ.data ?? []).map((m) => m.mes as string),
+    somarMeses(ultimo, 1), somarMeses(atual, 1)])].sort().reverse();
+  const pedido = typeof params.mes === "string" ? params.mes : "";
+  const mes = meses.includes(pedido) ? pedido : somarMeses(atual, 1);
+
+  const dados = await carregarMes(supabase, mes, mesesCasa);
+  if ("erro" in dados) return <p className="notice" data-error="true">{dados.erro}</p>;
+  return (
+    <EditorContas key={`${mes}|${dados.versao}`} dados={dados}
+      meses={meses.map((m) => ({ valor: m, nome: nomeMes(m) + (mesesCasa.includes(m) ? "" : " (novo)") }))} />
+  );
+}
+
+type Supa = Awaited<ReturnType<typeof createClient>>;
+
+async function carregarMes(supabase: Supa, mes: string, mesesCasa: string[]): Promise<DadosMes | { erro: string }> {
+  const existe = mesesCasa.includes(mes);
+  // Mês novo: começa com renda, despesas e extras do último mês antes dele (o mercado começa vazio).
+  const base = existe ? mes : [...mesesCasa].reverse().find((m) => m < mes) ?? null;
+  const [casaQ, despQ, mercQ, consQ, gMesQ, itensQ, faturaQ] = await Promise.all([
+    supabase.from("casa_mes").select("renda_mateus, renda_nathalia, atualizado_em").eq("mes", base ?? "").maybeSingle(),
+    supabase.from("casa_despesa").select("descricao, valor").eq("mes", base ?? "").order("ordem"),
+    supabase.from("casa_mercado").select("data, valor, local").eq("mes", mes).order("ordem"),
+    supabase.from("casa_consolidado").select("chave, rotulo, valor").eq("mes", base ?? "").order("posicao"),
+    supabase.from("gastos_casal_mes").select("formato").eq("mes", mes).maybeSingle(),
+    supabase.from("gastos_casal_item").select("id, secao, descricao, valor, origem, data").eq("mes", mes).order("secao").order("ordem"),
+    supabase.from("resumo_mes").select("fatura_atual").eq("mes", somarMeses(mes, -1)).maybeSingle(),
+  ]);
+  const erro = casaQ.error ?? despQ.error ?? mercQ.error ?? consQ.error ?? gMesQ.error ?? itensQ.error ?? faturaQ.error;
+  if (erro) return { erro: erro.message };
+  const mercadoTambem = (d: string) => !existe && d.trim().toLowerCase() === "mercado";
+  return {
+    mes,
+    existe,
+    // Muda a cada gravação: o editor recomeça com os dados salvos (ids novos dos gastos, recálculos).
+    versao: existe ? String(casaQ.data?.atualizado_em ?? "") + (itensQ.data ?? []).length : "novo",
+    copiadoDe: existe ? null : base,
+    renda_mateus: casaQ.data?.renda_mateus ?? null,
+    renda_nathalia: casaQ.data?.renda_nathalia ?? null,
+    despesas: (despQ.data ?? []).map((d) => ({ descricao: d.descricao, valor: mercadoTambem(d.descricao) ? 0 : Number(d.valor) })),
+    mercado: existe ? (mercQ.data ?? []).map((m) => ({ data: m.data, valor: Number(m.valor), local: m.local })) : [],
+    extras: (consQ.data ?? [])
+      .filter((l) => l.chave === "extra" && !/^\s*gastos\s*20\d{2}\s*$/i.test(l.rotulo))
+      .map((l) => ({ rotulo: l.rotulo, valor: Number(l.valor) })),
+    formato: (gMesQ.data?.formato as "secoes" | "antigo" | undefined) ?? "secoes",
+    gastos: (itensQ.data ?? []).map((i) => ({
+      id: i.id, secao: i.secao, descricao: i.descricao, valor: Number(i.valor), origem: i.origem, data: i.data,
+    })),
+    fatura: faturaQ.data?.fatura_atual == null ? null : Number(faturaQ.data.fatura_atual),
+  };
+}

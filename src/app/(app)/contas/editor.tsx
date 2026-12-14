@@ -1,0 +1,309 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { lerConta, paraEditar, reais } from "@/lib/dinheiro";
+import { secoesGastosCasal, type ItemGastos } from "@/lib/casa/gastos-casal";
+import { hojeSP } from "@/lib/datas";
+import { salvarContas } from "./acoes";
+
+export type DadosMes = {
+  mes: string;
+  existe: boolean;
+  versao: string;
+  copiadoDe: string | null;
+  renda_mateus: number | null;
+  renda_nathalia: number | null;
+  despesas: { descricao: string; valor: number }[];
+  mercado: { data: string | null; valor: number; local: string | null }[];
+  extras: { rotulo: string; valor: number }[];
+  formato: "secoes" | "antigo";
+  gastos: { id: string; secao: string; descricao: string; valor: number; origem: string; data: string | null }[];
+  fatura: number | null; // linha Cartão: fatura atual do mês anterior
+};
+
+type Despesa = { k: number; descricao: string; valor: string };
+type Compra = { k: number; data: string; valor: string; local: string };
+type Extra = { k: number; rotulo: string; valor: string };
+type Gasto = { k: number; id?: string; secao: string; descricao: string; valor: string; origem: string; data: string | null };
+
+const SECOES: Record<"secoes" | "antigo", { chave: string; titulo: string; nota: string }[]> = {
+  secoes: [
+    { chave: "compras", titulo: "Compras divididas por 2", nota: "A Nathalia paga metade." },
+    { chave: "cartao_mateus", titulo: "Gastos da Nathalia no cartão do Mateus", nota: "A Nathalia paga 100%." },
+    { chave: "cartao_nathalia", titulo: "Compras divididas no cartão da Nathalia", nota: "Ela já pagou a compra cheia: a metade do Mateus é descontada." },
+  ],
+  antigo: [
+    { chave: "compras", titulo: "Compras divididas por 2", nota: "A Nathalia paga metade." },
+    { chave: "extra", titulo: "Extras (formato de 2026)", nota: "Positivo: 100% dela. Negativo: já dividido." },
+  ],
+};
+
+const nomeMes = (mes: string) =>
+  new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+// Chave das linhas na tela (não vai para o banco).
+let ultimaChave = 0;
+const k = () => ++ultimaChave;
+const ehMercado = (d: string) => d.trim().toLowerCase() === "mercado";
+const soma = (l: (number | null)[]) => l.reduce<number>((t, v) => t + (v ?? 0), 0);
+
+// Editor de um mês das contas da casa (o bloco do mês na antiga planilha).
+export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor: string; nome: string }[] }) {
+  const router = useRouter();
+  const [rendaM, setRendaM] = useState(paraEditar(dados.renda_mateus));
+  const [rendaN, setRendaN] = useState(paraEditar(dados.renda_nathalia));
+  const [despesas, setDespesas] = useState<Despesa[]>(() => dados.despesas.map((d) => ({ k: k(), descricao: d.descricao, valor: paraEditar(d.valor) })));
+  const [mercado, setMercado] = useState<Compra[]>(() => dados.mercado.map((m) => ({ k: k(), data: m.data ?? "", valor: paraEditar(m.valor), local: m.local ?? "" })));
+  const [extras, setExtras] = useState<Extra[]>(() => dados.extras.map((e) => ({ k: k(), rotulo: e.rotulo, valor: paraEditar(e.valor) })));
+  const [gastos, setGastos] = useState<Gasto[]>(() => dados.gastos.map((g) => ({ k: k(), id: g.id, secao: g.secao, descricao: g.descricao,
+    valor: paraEditar(g.valor), origem: g.origem, data: g.data })));
+  const [sujo, setSujo] = useState(!dados.existe);
+  const [salvando, setSalvando] = useState(false);
+  const [msg, setMsg] = useState<{ texto: string; erro?: boolean } | null>(null);
+
+  useEffect(() => {
+    if (!sujo) return;
+    const aviso = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", aviso);
+    return () => window.removeEventListener("beforeunload", aviso);
+  }, [sujo]);
+
+  // Atualiza uma lista e marca que há mudança não salva.
+  function mexer<T>(set: React.Dispatch<React.SetStateAction<T>>) {
+    return (f: (v: T) => T) => { set(f); setSujo(true); setMsg(null); };
+  }
+  const mDesp = mexer(setDespesas), mMerc = mexer(setMercado), mExt = mexer(setExtras), mGastos = mexer(setGastos);
+
+  // ===== Cálculos (os mesmos do banco, para ver antes de salvar) =====
+  const rm = lerConta(rendaM), rn = lerConta(rendaN);
+  const totalMercado = soma(mercado.map((m) => lerConta(m.valor)));
+  const temMercado = mercado.length > 0;
+  const valorDespesa = (d: Despesa) => (temMercado && ehMercado(d.descricao) ? totalMercado : lerConta(d.valor));
+  const custo = soma(despesas.map(valorDespesa)) + (temMercado && !despesas.some((d) => ehMercado(d.descricao)) ? totalMercado : 0);
+  const rendas = (rm ?? 0) + (rn ?? 0);
+  const fracaoN = rendas > 0 ? (rn ?? 0) / rendas : null;
+  const parteN = fracaoN === null ? null : Math.round(custo * fracaoN);
+  const itensGastos: ItemGastos[] = gastos.map((g, i) => ({ secao: g.secao as ItemGastos["secao"], ordem: i, descricao: g.descricao, valor: lerConta(g.valor) ?? 0 }));
+  const casal = secoesGastosCasal(dados.formato, itensGastos);
+  const totalExtras = soma(extras.map((e) => lerConta(e.valor)));
+  const pix = (parteN ?? 0) + (dados.fatura ?? 0) + (gastos.length ? casal.total : 0) + totalExtras;
+
+  const invalidos = [rendaM, rendaN, ...despesas.map((d) => d.valor), ...mercado.map((m) => m.valor), ...extras.map((e) => e.valor),
+    ...gastos.map((g) => g.valor)].filter((v) => lerConta(v) === null).length;
+
+  async function salvar() {
+    if (invalidos) { setMsg({ texto: "Há valores que não consegui ler (em vermelho). Use 1.234,56 ou contas como 32+112.", erro: true }); return; }
+    const semNome = despesas.some((d) => !d.descricao.trim() && lerConta(d.valor)) || extras.some((e) => !e.rotulo.trim() && lerConta(e.valor))
+      || gastos.some((g) => !g.descricao.trim() && lerConta(g.valor));
+    if (semNome) { setMsg({ texto: "Há valores sem descrição.", erro: true }); return; }
+    setSalvando(true);
+    setMsg(null);
+    const r = await salvarContas(dados.mes, {
+      renda_mateus: rm, renda_nathalia: rn,
+      despesas: despesas.filter((d) => d.descricao.trim()).map((d) => ({ descricao: d.descricao.trim(), valor: valorDespesa(d) ?? 0 })),
+      mercado: mercado.filter((m) => lerConta(m.valor) || m.local.trim())
+        .map((m) => ({ data: m.data || null, valor: lerConta(m.valor) ?? 0, local: m.local.trim() || null })),
+      extras: extras.filter((e) => e.rotulo.trim()).map((e) => ({ rotulo: e.rotulo.trim(), valor: lerConta(e.valor) ?? 0 })),
+    }, gastos.filter((g) => g.descricao.trim()).map((g) => ({ id: g.id, secao: g.secao, descricao: g.descricao.trim(), valor: lerConta(g.valor) ?? 0 })))
+      .catch(() => ({ ok: false as const, mensagem: "Não consegui falar com o servidor." }));
+    setSalvando(false);
+    if (!r.ok) { setMsg({ texto: r.mensagem, erro: true }); return; }
+    setSujo(false);
+    setMsg({ texto: "Salvo ✅" });
+    router.refresh();
+  }
+
+  function trocarMes(m: string) {
+    if (sujo && !confirm("Há mudanças não salvas neste mês. Trocar mesmo assim?")) return;
+    router.push(`/contas?mes=${m}`);
+  }
+
+  return (
+    <div className="contas">
+      <div className="actions">
+        <label>
+          Mês
+          <select value={dados.mes} onChange={(e) => trocarMes(e.target.value)}>
+            {meses.map((m) => <option key={m.valor} value={m.valor}>{m.nome}</option>)}
+          </select>
+        </label>
+      </div>
+      <p className="muted">
+        As contas de {nomeMes(dados.mes)} (mercado e compras do mês anterior) entram no orçamento da Nathalia de {nomeMes(anterior(dados.mes))}.
+      </p>
+      {!dados.existe && (
+        <p className="notice">
+          Mês novo. {dados.copiadoDe ? `Comecei com a renda, as despesas e os extras de ${nomeMes(dados.copiadoDe)}; confira os valores.` : ""} Ele
+          só passa a existir quando você salvar.
+        </p>
+      )}
+
+      <section className="panel">
+        <h2>Renda</h2>
+        <div className="fields">
+          <label>Mateus <Valor valor={rendaM} onChange={(v) => { setRendaM(v); setSujo(true); }} /></label>
+          <label>Nathalia <Valor valor={rendaN} onChange={(v) => { setRendaN(v); setSujo(true); }} /></label>
+          <p className="muted">
+            {fracaoN === null ? "Informe as rendas para dividir as contas."
+              : `Mateus paga ${pct(1 - fracaoN)} e a Nathalia ${pct(fracaoN)} das despesas da casa.`}
+          </p>
+        </div>
+      </section>
+
+      <section className="panel">
+        <h2>Despesas da casa</h2>
+        <div className="table-wrap">
+          <table className="editavel">
+            <thead><tr><th>Despesa</th><th className="amount">Valor</th><th className="amount">Mateus</th><th className="amount">Nathalia</th><th /></tr></thead>
+            <tbody>
+              {despesas.map((d) => {
+                const auto = temMercado && ehMercado(d.descricao);
+                const v = valorDespesa(d);
+                return (
+                  <tr key={d.k}>
+                    <td><input value={d.descricao} aria-label="Despesa" placeholder="Ex.: Luz"
+                      onChange={(e) => mDesp((l) => l.map((x) => (x.k === d.k ? { ...x, descricao: e.target.value } : x)))} /></td>
+                    <td className="amount">
+                      {auto ? <span title="Soma das compras de mercado">{reais(totalMercado)}</span>
+                        : <Valor valor={d.valor} onChange={(val) => mDesp((l) => l.map((x) => (x.k === d.k ? { ...x, valor: val } : x)))} />}
+                    </td>
+                    <td className="amount muted">{fracaoN === null || v === null ? "--" : reais(v - Math.round(v * fracaoN))}</td>
+                    <td className="amount muted">{fracaoN === null || v === null ? "--" : reais(Math.round(v * fracaoN))}</td>
+                    <td><Remover onClick={() => mDesp((l) => l.filter((x) => x.k !== d.k))} /></td>
+                  </tr>
+                );
+              })}
+              {temMercado && !despesas.some((d) => ehMercado(d.descricao)) && (
+                <tr><td>Mercado <small>soma das compras</small></td><td className="amount">{reais(totalMercado)}</td><td /><td /><td /></tr>
+              )}
+            </tbody>
+            <tfoot>
+              <tr>
+                <th>Custo total</th><th className="amount">{reais(custo)}</th>
+                <th className="amount">{parteN === null ? "--" : reais(custo - parteN)}</th>
+                <th className="amount">{parteN === null ? "--" : reais(parteN)}</th><th />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <button type="button" className="secundario" onClick={() => mDesp((l) => [...l, { k: k(), descricao: "", valor: "" }])}>+ Despesa</button>
+      </section>
+
+      <section className="panel">
+        <h2>Mercado</h2>
+        <p className="muted">Com compras aqui, a despesa Mercado vira a soma delas.</p>
+        <div className="table-wrap">
+          <table className="editavel">
+            <thead><tr><th>Data</th><th className="amount">Valor</th><th>Onde</th><th /></tr></thead>
+            <tbody>
+              {mercado.map((m) => (
+                <tr key={m.k}>
+                  <td><input type="date" value={m.data} aria-label="Data"
+                    onChange={(e) => mMerc((l) => l.map((x) => (x.k === m.k ? { ...x, data: e.target.value } : x)))} /></td>
+                  <td className="amount"><Valor valor={m.valor} onChange={(v) => mMerc((l) => l.map((x) => (x.k === m.k ? { ...x, valor: v } : x)))} /></td>
+                  <td><input value={m.local} aria-label="Onde" placeholder="Ex.: Guanabara"
+                    onChange={(e) => mMerc((l) => l.map((x) => (x.k === m.k ? { ...x, local: e.target.value } : x)))} /></td>
+                  <td><Remover onClick={() => mMerc((l) => l.filter((x) => x.k !== m.k))} /></td>
+                </tr>
+              ))}
+            </tbody>
+            {temMercado && <tfoot><tr><th>Total</th><th className="amount">{reais(totalMercado)}</th><th /><th /></tr></tfoot>}
+          </table>
+        </div>
+        <button type="button" className="secundario"
+          onClick={() => mMerc((l) => [...l, { k: k(), data: hojeSP(), valor: "", local: "" }])}>+ Compra de mercado</button>
+      </section>
+
+      <section className="panel">
+        <h2>Gastos do casal</h2>
+        <p className="muted">O que a Nathalia lança pelo chat aparece aqui marcado como “chat”.</p>
+        {SECOES[dados.formato].map((s) => {
+          const linhas = gastos.filter((g) => g.secao === s.chave);
+          const sub = casal.secoes.find((x) => (s.chave === "extra" ? x.chave !== "compras" : x.chave === chaveSecao(s.chave)));
+          return (
+            <div key={s.chave} className="secao-gastos">
+              <h3>{s.titulo} <small className="muted">{s.nota}</small></h3>
+              <div className="table-wrap">
+                <table className="editavel">
+                  <tbody>
+                    {linhas.map((g) => (
+                      <tr key={g.k}>
+                        <td>
+                          <input value={g.descricao} aria-label="Gasto" placeholder="Ex.: Presente"
+                            onChange={(e) => mGastos((l) => l.map((x) => (x.k === g.k ? { ...x, descricao: e.target.value } : x)))} />
+                          {g.origem === "chat" && <small className="selo">chat{g.data ? ` · ${g.data.slice(8, 10)}/${g.data.slice(5, 7)}` : ""}</small>}
+                        </td>
+                        <td className="amount"><Valor valor={g.valor} onChange={(v) => mGastos((l) => l.map((x) => (x.k === g.k ? { ...x, valor: v } : x)))} /></td>
+                        <td><Remover onClick={() => mGastos((l) => l.filter((x) => x.k !== g.k))} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  {s.chave !== "extra" && sub && (
+                    <tfoot><tr><th>Parte da Nathalia</th><th className="amount">{reais(sub.subtotal)}</th><th /></tr></tfoot>
+                  )}
+                </table>
+              </div>
+              <button type="button" className="secundario"
+                onClick={() => mGastos((l) => [...l, { k: k(), secao: s.chave, descricao: "", valor: "", origem: "app", data: null }])}>+ Gasto</button>
+            </div>
+          );
+        })}
+        <p className="total-linha">Total dos gastos do casal para a Nathalia: <strong>{reais(casal.total)}</strong></p>
+      </section>
+
+      <section className="panel">
+        <h2>O que a Nathalia paga (Pix)</h2>
+        <div className="table-wrap">
+          <table className="editavel">
+            <tbody>
+              <tr><td>Casa <small>parte dela nas despesas</small></td><td className="amount">{reais(parteN)}</td><td /></tr>
+              <tr><td>Cartão <small>fatura atual de {nomeMes(anterior(dados.mes))}</small></td><td className="amount">{reais(dados.fatura)}</td><td /></tr>
+              <tr><td>Gastos {dados.mes.slice(0, 4)} <small>gastos do casal</small></td><td className="amount">{reais(gastos.length ? casal.total : 0)}</td><td /></tr>
+              {extras.map((e) => (
+                <tr key={e.k}>
+                  <td><input value={e.rotulo} aria-label="Extra" placeholder="Ex.: Iphone 3/10"
+                    onChange={(ev) => mExt((l) => l.map((x) => (x.k === e.k ? { ...x, rotulo: ev.target.value } : x)))} /></td>
+                  <td className="amount"><Valor valor={e.valor} onChange={(v) => mExt((l) => l.map((x) => (x.k === e.k ? { ...x, valor: v } : x)))} /></td>
+                  <td><Remover onClick={() => mExt((l) => l.filter((x) => x.k !== e.k))} /></td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot><tr><th>Pix</th><th className="amount">{reais(pix)}</th><th /></tr></tfoot>
+          </table>
+        </div>
+        <button type="button" className="secundario" onClick={() => mExt((l) => [...l, { k: k(), rotulo: "", valor: "" }])}>+ Extra</button>
+        <p className="muted">Despesas de casa + compras conjuntas da Nathalia = Pix − Cartão = <strong>{reais(pix - (dados.fatura ?? 0))}</strong>.</p>
+      </section>
+
+      <div className="barra-salvar">
+        <span className={msg?.erro ? "negative" : "muted"} role="status">
+          {msg?.texto ?? (sujo ? "Alterações não salvas." : "Tudo salvo.")}
+        </span>
+        <button type="button" className="primary" onClick={salvar} disabled={salvando || (!sujo && dados.existe)}>
+          {salvando ? "Salvando..." : "Salvar mês"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+const anterior = (mes: string) => {
+  const [a, m] = mes.split("-").map(Number);
+  return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
+};
+const pct = (f: number) => `${(f * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+const chaveSecao = (s: string) => (s === "cartao_mateus" ? "cartaoMateus" : s === "cartao_nathalia" ? "cartaoNathalia" : "compras");
+
+// Campo de valor: aceita 1.234,56 e contas simples (32+112). Fica vermelho se não der para ler.
+function Valor({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
+  const ruim = lerConta(valor) === null;
+  return (
+    <input className="valor" inputMode="decimal" value={valor} aria-invalid={ruim} placeholder="0,00"
+      title={ruim ? "Não consegui ler este valor" : valor.match(/[+-]./) ? reais(lerConta(valor)) : undefined}
+      onChange={(e) => onChange(e.target.value)} />
+  );
+}
+
+function Remover({ onClick }: { onClick: () => void }) {
+  return <button type="button" className="remover" onClick={onClick} aria-label="Remover linha" title="Remover">×</button>;
+}

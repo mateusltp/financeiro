@@ -1,7 +1,5 @@
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { AtualizarDados } from "./atualizar-dados";
-import { SincronizarAgora } from "./sincronizar-agora";
 import { Backup } from "./backup";
 
 export default function ConfiguracoesPage() {
@@ -10,7 +8,7 @@ export default function ConfiguracoesPage() {
       <header className="page-header">
         <div className="eyebrow">Só para o Mateus</div>
         <h1>Configurações</h1>
-        <p className="muted">Atualizar os dados da planilha de contas de casa e baixar um backup do banco.</p>
+        <p className="muted">Baixar um backup do banco. As contas da casa são editadas na tela Contas.</p>
       </header>
       <Suspense fallback={<p className="muted">Carregando...</p>}>
         <SoMateus />
@@ -28,12 +26,6 @@ async function SoMateus() {
   }
   return (
     <>
-      <h2 className="secao-config">Atualizar dados</h2>
-      <p className="muted">
-        Suba a planilha de contas de casa (.xlsx). O arquivo é lido aqui no navegador; antes de gravar você vê o que muda.
-      </p>
-      <SincronizarAgora />
-      <AtualizarDados />
       <h2 className="secao-config">Backup</h2>
       <Backup />
     </>

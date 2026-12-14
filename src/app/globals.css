@@ -227,3 +227,23 @@ details.secao > .table-wrap { margin-bottom: 22px; }
 .calc-nota strong { display: block; margin-bottom: 2px; }
 .calc-rodape { margin: 0; font-size: 11px; color: #748194; }
 @media (max-width: 1100px) { .resumo-topo { grid-template-columns: 1fr; } }
+
+/* Contas: editor do mês */
+.contas h2 { margin: 0 0 12px; }
+.contas h3 { font-size: 14px; margin: 18px 0 6px; }
+.contas h3 small { font-weight: 400; margin-left: 6px; }
+table.editavel td { padding: 6px 8px; vertical-align: middle; }
+table.editavel tfoot th { padding: 10px 8px; }
+table.editavel input { width: 100%; min-width: 120px; padding: 6px 8px; border: 1px solid #d5dfe6; border-radius: 8px; font: inherit; }
+table.editavel input.valor { text-align: right; min-width: 100px; max-width: 140px; font-variant-numeric: tabular-nums; }
+.fields input.valor { text-align: right; }
+input.valor[aria-invalid="true"] { border-color: #b84640; background: #fff0ef; }
+table.editavel td small { display: inline-block; margin: 0 0 0 6px; }
+.selo { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: #e7f5ef; color: #087259; font-size: 11px; }
+button.secundario { margin-top: 10px; padding: 6px 14px; border-radius: 999px; border: 1px dashed #9fb3c1; background: white; color: #33475b; font-size: 13px; cursor: pointer; }
+button.remover { border: 0; background: none; color: #9aa8b4; font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+button.remover:hover { color: #b84640; }
+.total-linha { margin: 16px 0 0; }
+.barra-salvar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; align-items: center; gap: 14px; padding: 12px 16px;
+  background: rgba(255, 255, 255, .95); border: 1px solid #e2e8ef; border-radius: 14px; box-shadow: 0 -4px 14px rgba(15, 30, 45, .06); }
+@media (max-width: 700px) { .barra-salvar { bottom: 70px; } }

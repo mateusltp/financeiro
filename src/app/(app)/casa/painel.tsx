@@ -31,7 +31,7 @@ export async function PainelCasa({ searchParams }: { searchParams: Promise<Recor
   const mesesCasa = (casaQ.data ?? []).map((m) => m.mes as string);
   // Os gastos do casal vêm das abas Gastos AAAA, que podem ir além dos meses da aba Casa.
   const meses = visao === "casal" ? (gastosQ.data ?? []).map((m) => m.mes as string) : mesesCasa;
-  if (!meses.length) return <p className="notice">Nenhum mês da planilha no banco ainda.</p>;
+  if (!meses.length) return <p className="notice">Nenhum mês cadastrado ainda.</p>;
 
   // Abre no mês seguinte ao vigente: as compras de agora caem nas contas do mês que vem.
   const atual = hojeSP().slice(0, 7);
@@ -91,7 +91,7 @@ async function Consolidado({ mes }: { mes: string }) {
         <Card destaque rotulo="Nathalia paga no total" valor={linhas.length ? reais(total) : "--"} nota="Casa + cartão + gastos" />
       </div>
       {!linhas.length ? (
-        <p className="muted">Este mês não tem o consolidado (colunas L e M) na aba Casa da planilha.</p>
+        <p className="muted">Este mês não tem o consolidado.</p>
       ) : (
         <>
           <div className="table-wrap">
@@ -110,7 +110,7 @@ async function Consolidado({ mes }: { mes: string }) {
             </table>
           </div>
           {!pix && <p className="notice">Linha Pix não encontrada; total calculado pela soma das linhas.</p>}
-          {pix && Math.abs(pix.valor + ajuste - soma) > 2 && <p className="notice">O total Pix da planilha difere da soma das linhas.</p>}
+          {pix && Math.abs(pix.valor + ajuste - soma) > 2 && <p className="notice">O total Pix difere da soma das linhas.</p>}
         </>
       )}
     </div>
@@ -126,7 +126,7 @@ async function GastosCasal({ mes }: { mes: string }) {
   ]);
   const erro = mesQ.error ?? itensQ.error;
   if (erro) return <Erro texto={erro.message} />;
-  if (!mesQ.data) return <div className="panel"><p className="muted">Aba de gastos de {mes.slice(0, 4)} não encontrada na planilha.</p></div>;
+  if (!mesQ.data) return <div className="panel"><p className="muted">Sem gastos do casal em {mesLongo(mes)}.</p></div>;
 
   const { secoes, total } = secoesGastosCasal(mesQ.data.formato as "secoes" | "antigo", (itensQ.data ?? []) as ItemGastos[]);
   const difere = mesQ.data.total_planilha !== null && Math.abs(total - mesQ.data.total_planilha) > 2;
@@ -136,7 +136,7 @@ async function GastosCasal({ mes }: { mes: string }) {
         <Card destaque rotulo="Total gastos do casal" valor={reais(total)} nota="Compras ÷ 2 + cartão do Mateus − metade do cartão da Nathalia" />
       </div>
       {difere && <p className="notice">A soma dos subtotais difere do total da planilha ({reais(mesQ.data.total_planilha)}).</p>}
-      <p className="muted">Origem: aba {mesQ.data.aba} da planilha, {mesLongo(mes)}. Clique numa modalidade para ver os lançamentos.</p>
+      <p className="muted">Gastos do casal de {mesLongo(mes)}. Clique numa modalidade para ver os lançamentos.</p>
       {secoes.map((s, i) => (
         <details className="panel secao" key={s.chave}>
           <summary>
