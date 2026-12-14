@@ -294,13 +294,15 @@ const anterior = (mes: string) => {
 const pct = (f: number) => `${(f * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 const chaveSecao = (s: string) => (s === "cartao_mateus" ? "cartaoMateus" : s === "cartao_nathalia" ? "cartaoNathalia" : "compras");
 
-// Campo de valor: aceita 1.234,56 e contas simples (32+112). Fica vermelho se não der para ler.
+// Campo de valor: aceita 1.234,56 e contas simples (32+112). Ao sair do campo, vira "R$ 1.234,56"
+// (uma conta vira o resultado). Fica vermelho se não der para ler.
 function Valor({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
-  const ruim = lerConta(valor) === null;
+  const lido = lerConta(valor);
   return (
-    <input className="valor" inputMode="decimal" value={valor} aria-invalid={ruim} placeholder="0,00"
-      title={ruim ? "Não consegui ler este valor" : valor.match(/[+-]./) ? reais(lerConta(valor)) : undefined}
-      onChange={(e) => onChange(e.target.value)} />
+    <input className="valor" inputMode="decimal" value={valor} aria-invalid={lido === null} placeholder="R$ 0,00"
+      title={lido === null ? "Não consegui ler este valor" : undefined}
+      onChange={(e) => onChange(e.target.value)}
+      onBlur={() => { if (lido !== null && paraEditar(lido) !== valor) onChange(paraEditar(lido)); }} />
   );
 }
 

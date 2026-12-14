@@ -33,9 +33,7 @@ export function lerConta(texto: string): number | null {
   return Number.isSafeInteger(total) ? total : null;
 }
 
-// Centavos -> texto para editar ("1234,56"); 0 vira vazio.
+// Centavos -> texto de um campo de valor ("R$ 1.234,56"); 0 vira vazio. lerConta lê de volta.
 export function paraEditar(centavos: number | null | undefined): string {
-  if (!centavos) return "";
-  const s = (Math.abs(centavos) / 100).toFixed(2).replace(".", ",");
-  return (centavos < 0 ? "-" : "") + s.replace(/,00$/, "");
+  return centavos ? reais(centavos) : "";
 }

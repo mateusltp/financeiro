@@ -235,7 +235,7 @@ details.secao > .table-wrap { margin-bottom: 22px; }
 table.editavel td { padding: 6px 8px; vertical-align: middle; }
 table.editavel tfoot th { padding: 10px 8px; }
 table.editavel input { width: 100%; min-width: 120px; padding: 6px 8px; border: 1px solid #d5dfe6; border-radius: 8px; font: inherit; }
-table.editavel input.valor { text-align: right; min-width: 100px; max-width: 140px; font-variant-numeric: tabular-nums; }
+table.editavel input.valor { text-align: right; min-width: 120px; max-width: 160px; font-variant-numeric: tabular-nums; }
 .fields input.valor { text-align: right; }
 input.valor[aria-invalid="true"] { border-color: #b84640; background: #fff0ef; }
 table.editavel td small { display: inline-block; margin: 0 0 0 6px; }
