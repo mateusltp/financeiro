@@ -80,7 +80,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
           <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)}
             acao={mes === hoje.slice(0, 7) ? <AtualizarFatura mes={mes} /> : undefined} />
         );
-        const casa = <Card rotulo="Despesas de casa + compras conjuntas" valor={reais(resumo.despesas_casa)} nota={notaDespesas} />;
+        const casa = <Card rotulo="Despesas de casa + compras conjuntas" valor={reais(resumo.despesas_casa)} />;
         const proximas = <Card rotulo="Parcelas do próximo mês" valor={reais(parcelas)} nota={notaParcelas} />;
         if (!plano.ok) {
           return (
@@ -93,7 +93,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
         return (
           <div className="resumo-topo">
             <div className="cards quadrado" aria-label="Resumo financeiro">
-              <Card rotulo="Orçamento do mês" valor={reais(plano.orcamento)} nota="A conta está na calculadora ao lado" />
+              <Card rotulo="Orçamento do mês" valor={reais(plano.orcamento)} />
               {casa}
               <Card destaque alerta={estourou} rotulo={estourou ? "Semana estourada" : "Disponível na semana atual"}
                 valor={semanaAtual ? reais(semanaAtual.saldo) : "--"}
