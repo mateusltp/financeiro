@@ -143,7 +143,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
         </>
       )}
 
-      <GastosCartao mes={mes} gastos={gastos} />
+      <GastosCartao gastos={gastos} />
     </>
   );
 }

@@ -3,8 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { lerValor, reais } from "@/lib/dinheiro";
-import { somarMeses } from "@/lib/datas";
+import { reais } from "@/lib/dinheiro";
 
 export type Gasto = {
   id: string;
@@ -16,77 +15,15 @@ export type Gasto = {
   desconto: "semana" | "dividir";
 };
 
-const mesCurto = (mes: string) =>
-  new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" });
-
-// "Adicionar gasto no cartão": à vista ou parcelado; na fatura atual entra a primeira parcela.
-export function GastosCartao({ mes, gastos }: { mes: string; gastos: Gasto[] }) {
-  const router = useRouter();
-  const [descricao, setDescricao] = useState("");
-  const [pagamento, setPagamento] = useState<"vista" | "parcelado">("vista");
-  const [totalTexto, setTotalTexto] = useState("");
-  const [vezes, setVezes] = useState(2);
-  const [desconto, setDesconto] = useState<"dividir" | "semana">("dividir");
-  const [ocupado, setOcupado] = useState(false);
+// Gastos no cartão lançados no mês (hoje pelo chat da guia +), com Excluir.
+// O formulário "Adicionar gasto no cartão" saiu em 2026-12-14: lançar é pelo chat.
+export function GastosCartao({ gastos }: { gastos: Gasto[] }) {
   const [msg, setMsg] = useState<{ texto: string; erro?: boolean } | null>(null);
-
-  const total = lerValor(totalTexto);
-  const parcelas = pagamento === "parcelado" ? vezes : 1;
-  let previa = "";
-  if (pagamento === "parcelado" && total && parcelas > 1) {
-    const resto = Math.floor(total / parcelas);
-    const primeira = total - resto * (parcelas - 1);
-    previa = (primeira === resto ? `${parcelas}x de ${reais(resto)}` : `Primeira de ${reais(primeira)} e mais ${parcelas - 1}x de ${reais(resto)}`) +
-      `: ${mesCurto(mes)} a ${mesCurto(somarMeses(mes, parcelas - 1))}. Nesta fatura entra ${reais(primeira)}.`;
-  }
-
-  async function lancar() {
-    if (!descricao.trim()) return setMsg({ texto: "Informe a descrição.", erro: true });
-    if (!total) return setMsg({ texto: "Informe um valor válido, por exemplo 1.500,00.", erro: true });
-    if (pagamento === "parcelado" && !(parcelas > 1)) return setMsg({ texto: "Informe o número de parcelas (2 ou mais).", erro: true });
-    setOcupado(true);
-    setMsg({ texto: "Lançando..." });
-    const { data, error } = await createClient().rpc("lancar_gasto_cartao", {
-      p_mes: mes, p_descricao: descricao, p_total: total, p_parcelas: parcelas, p_desconto: desconto,
-    });
-    setOcupado(false);
-    if (error) return setMsg({ texto: error.message, erro: true });
-    const r = (data as { parcela: number }[])[0];
-    setDescricao("");
-    setTotalTexto("");
-    setPagamento("vista");
-    setMsg({ texto: `${reais(r.parcela)} somado à fatura atual.` });
-    router.refresh();
-  }
-
+  if (!gastos.length && !msg) return null;
   return (
     <div className="panel">
-      <h2>Adicionar gasto no cartão</h2>
-      <div className="fields">
-        <label>Descrição<input maxLength={80} placeholder="Dentista" value={descricao} onChange={(e) => setDescricao(e.target.value)} /></label>
-        <label>
-          Pagamento
-          <select value={pagamento} onChange={(e) => setPagamento(e.target.value as "vista" | "parcelado")}>
-            <option value="vista">À vista</option>
-            <option value="parcelado">Parcelado</option>
-          </select>
-        </label>
-        <label>Valor total<input inputMode="decimal" placeholder="1.500,00" value={totalTexto} onChange={(e) => setTotalTexto(e.target.value)} /></label>
-        {pagamento === "parcelado" && (
-          <label>Parcelas<input type="number" min={2} max={48} value={vezes} onChange={(e) => setVezes(Number(e.target.value))} /></label>
-        )}
-        <label>
-          Como descontar
-          <select value={desconto} onChange={(e) => setDesconto(e.target.value as "dividir" | "semana")}>
-            <option value="dividir">Dividir nas semanas do mês</option>
-            <option value="semana">Só desta semana</option>
-          </select>
-        </label>
-        <button type="button" className="primary" onClick={lancar} disabled={ocupado}>Lançar gasto</button>
-      </div>
-      {previa && <p className="muted">{previa}</p>}
+      <h2>Gastos no cartão do mês</h2>
       {msg && <p className="notice" data-error={msg.erro ? "true" : undefined} role="status">{msg.texto}</p>}
-
       {gastos.length > 0 && (
         <div className="table-wrap">
           <table>

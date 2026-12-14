@@ -250,3 +250,4 @@ button.remover:hover { color: #b84640; }
 @media (max-width: 700px) { .barra-salvar { bottom: 70px; } }
 .selo.alerta { background: #fff7e5; color: #805c0a; }
 .importar-print select { padding: 6px 8px; border-radius: 8px; border: 1px solid #d5dfe6; font: inherit; }
+.importar-print button.tirar { padding: 4px 10px; min-width: 0; color: #a33; background: transparent; border-color: transparent; font-size: 16px; line-height: 1; }
