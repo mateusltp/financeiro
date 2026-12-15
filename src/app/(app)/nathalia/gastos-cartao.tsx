@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { reais } from "@/lib/dinheiro";
 import { excluirGastoCartao, excluirGastoCasal } from "./acoes";
@@ -22,28 +22,84 @@ export type GastoCasal = {
 };
 
 type Msg = { texto: string; erro?: boolean };
+type Resultado = { ok: true } | { ok: false; mensagem: string };
+// Exclusão esperando o prazo do Desfazer.
+type Pendente = { chave: string; texto: string; executar: () => Promise<Resultado>; timer: ReturnType<typeof setTimeout> };
+const PRAZO_DESFAZER = 6000;
 
 // Gastos lançados no mês (hoje pelo chat da guia +), com Excluir: os do cartão dela e os dela no cartão do Mateus.
 // O formulário "Adicionar gasto no cartão" saiu em 2026-12-14: lançar é pelo chat.
+// Excluir some com a linha na hora e mostra "Desfazer" por alguns segundos; só depois apaga no banco
+// (ou antes, se outra exclusão começar ou a tela for trocada).
 export function GastosCartao({ gastos, doCasal = [] }: { gastos: Gasto[]; doCasal?: GastoCasal[] }) {
+  const router = useRouter();
   const [msg, setMsg] = useState<Msg | null>(null);
-  if (!gastos.length && !doCasal.length && !msg) return null;
+  const [escondidos, setEscondidos] = useState<string[]>([]);
+  const [pendente, setPendente] = useState<Pendente | null>(null);
+  const pendenteRef = useRef<Pendente | null>(null);
+
+  async function confirmar(p: Pendente) {
+    clearTimeout(p.timer);
+    if (pendenteRef.current === p) { pendenteRef.current = null; setPendente(null); }
+    const r = await p.executar().catch(() => ({ ok: false as const, mensagem: "Não consegui falar com o servidor." }));
+    if (!r.ok) {
+      setEscondidos((l) => l.filter((c) => c !== p.chave));
+      setMsg({ texto: `Não excluí: ${r.mensagem}`, erro: true });
+      return;
+    }
+    router.refresh();
+  }
+
+  function excluir(chave: string, texto: string, executar: () => Promise<Resultado>) {
+    if (pendenteRef.current) void confirmar(pendenteRef.current);
+    const p: Pendente = { chave, texto, executar, timer: setTimeout(() => void confirmar(p), PRAZO_DESFAZER) };
+    pendenteRef.current = p;
+    setPendente(p);
+    setEscondidos((l) => [...l, chave]);
+    setMsg(null);
+  }
+
+  function desfazer() {
+    const p = pendenteRef.current;
+    if (!p) return;
+    clearTimeout(p.timer);
+    pendenteRef.current = null;
+    setPendente(null);
+    setEscondidos((l) => l.filter((c) => c !== p.chave));
+  }
+
+  // Saindo da tela no meio do prazo: apaga já.
+  useEffect(() => () => { if (pendenteRef.current) void confirmar(pendenteRef.current); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const visiveis = gastos.filter((g) => !escondidos.includes(g.id));
+  const casalVisiveis = doCasal.filter((g) => !escondidos.includes(g.lancamento));
+  if (!visiveis.length && !casalVisiveis.length && !msg && !pendente) return null;
   return (
     <div className="panel">
       <h2>Gastos no cartão do mês</h2>
       {msg && <p className="notice" data-error={msg.erro ? "true" : undefined} role="status">{msg.texto}</p>}
-      {(gastos.length > 0 || doCasal.length > 0) && (
+      {pendente && (
+        <div className="desfazer" role="status">
+          <span>{pendente.texto}</span>
+          <button type="button" onClick={desfazer}>Desfazer</button>
+        </div>
+      )}
+      {(visiveis.length > 0 || casalVisiveis.length > 0) && (
         <div className="table-wrap">
           <table>
             <thead>
               <tr><th>Data</th><th>Descrição</th><th>Parcela</th><th>Desconto</th><th className="amount">Valor</th><th></th></tr>
             </thead>
             <tbody>
-              {gastos.map((g) => (
-                <LinhaGasto key={g.id} gasto={g} onMsg={setMsg} />
+              {visiveis.map((g) => (
+                <LinhaGasto key={g.id} gasto={g}
+                  onExcluir={() => excluir(g.id, `"${g.descricao}" excluído: saiu da fatura atual.`, () => excluirGastoCartao(g.id))} />
               ))}
-              {doCasal.map((g) => (
-                <LinhaCasal key={g.lancamento} gasto={g} onMsg={setMsg} />
+              {casalVisiveis.map((g) => (
+                <LinhaCasal key={g.lancamento} gasto={g}
+                  onExcluir={() => excluir(g.lancamento, g.origem === "print"
+                    ? `"${g.descricao}" excluído das contas. Volta como nova no próximo print.`
+                    : `"${g.descricao}" excluído: saiu das contas e voltou para a semana.`, () => excluirGastoCasal(g.lancamento))} />
               ))}
             </tbody>
           </table>
@@ -55,26 +111,11 @@ export function GastosCartao({ gastos, doCasal = [] }: { gastos: Gasto[]; doCasa
 
 // Uma linha dos gastos do casal. Cartão do Mateus: o valor é a parte dela (metade, ou tudo se for só dela), que sai
 // da semana em que entrou. Cartão dela (print): a metade do Mateus volta na semana; a compra cheia vem pela fatura.
-function LinhaCasal({ gasto, onMsg }: { gasto: GastoCasal; onMsg: (m: Msg) => void }) {
-  const router = useRouter();
-  const [confirmar, setConfirmar] = useState(false);
-  const [ocupado, setOcupado] = useState(false);
+function LinhaCasal({ gasto, onExcluir }: { gasto: GastoCasal; onExcluir: () => void }) {
   const parcela = /\((\d+)\/(\d+)\)$/.exec(gasto.descricao);
   const dividido = gasto.secao !== "cartao_mateus";
   const dela = gasto.secao === "cartao_nathalia";
   const parte = dividido ? Math.round(gasto.valor / 2) : gasto.valor;
-
-  async function excluir() {
-    if (!confirmar) return setConfirmar(true);
-    setOcupado(true);
-    const r = await excluirGastoCasal(gasto.lancamento).catch(() => ({ ok: false as const, mensagem: "Não consegui falar com o servidor." }));
-    setOcupado(false);
-    if (!r.ok) return onMsg({ texto: r.mensagem, erro: true });
-    onMsg({ texto: gasto.origem === "print"
-      ? "Compra excluída das contas. Ela volta como nova no próximo print."
-      : "Gasto excluído: saiu das contas e voltou para a semana." });
-    router.refresh();
-  }
 
   return (
     <tr>
@@ -90,27 +131,13 @@ function LinhaCasal({ gasto, onMsg }: { gasto: GastoCasal; onMsg: (m: Msg) => vo
         {dividido && <small className="muted"> (metade de {reais(gasto.valor)})</small>}
       </td>
       <td>
-        <button type="button" onClick={excluir} disabled={ocupado}>{confirmar ? "Confirmar exclusão" : "Excluir"}</button>
+        <button type="button" onClick={onExcluir}>Excluir</button>
       </td>
     </tr>
   );
 }
 
-function LinhaGasto({ gasto, onMsg }: { gasto: Gasto; onMsg: (m: Msg) => void }) {
-  const router = useRouter();
-  const [confirmar, setConfirmar] = useState(false);
-  const [ocupado, setOcupado] = useState(false);
-
-  async function excluir() {
-    if (!confirmar) return setConfirmar(true);
-    setOcupado(true);
-    const r = await excluirGastoCartao(gasto.id).catch(() => ({ ok: false as const, mensagem: "Não consegui falar com o servidor." }));
-    setOcupado(false);
-    if (!r.ok) return onMsg({ texto: r.mensagem, erro: true });
-    onMsg({ texto: "Gasto excluído: saiu da fatura atual (e das contas, se veio do chat)." });
-    router.refresh();
-  }
-
+function LinhaGasto({ gasto, onExcluir }: { gasto: Gasto; onExcluir: () => void }) {
   return (
     <tr>
       <td>{gasto.data.split("-").reverse().join("/")}</td>
@@ -126,7 +153,7 @@ function LinhaGasto({ gasto, onMsg }: { gasto: Gasto; onMsg: (m: Msg) => void })
       <td>{gasto.desconto === "dividir" ? "Dividido no mês" : "Na semana"}</td>
       <td className="amount">{reais(gasto.parcela)}</td>
       <td>
-        <button type="button" onClick={excluir} disabled={ocupado}>{confirmar ? "Confirmar exclusão" : "Excluir"}</button>
+        <button type="button" onClick={onExcluir}>Excluir</button>
       </td>
     </tr>
   );

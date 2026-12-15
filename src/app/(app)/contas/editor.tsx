@@ -20,6 +20,8 @@ export type DadosMes = {
   formato: "secoes" | "antigo";
   gastos: { id: string; secao: string; descricao: string; valor: number; origem: string; data: string | null }[];
   fatura: number | null; // linha Cartão: fatura atual do mês anterior
+  // Resumo do mês da Nathalia (o mês antes das contas): base do orçamento dela.
+  resumo: { mes: string; existe: boolean; copiadoDe: string | null; salario: number | null; guardado: number | null; faturaEditavel: boolean };
 };
 
 type Despesa = { k: number; descricao: string; valor: string };
@@ -55,7 +57,12 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
   const [extras, setExtras] = useState<Extra[]>(() => dados.extras.map((e) => ({ k: k(), rotulo: e.rotulo, valor: paraEditar(e.valor) })));
   const [gastos, setGastos] = useState<Gasto[]>(() => dados.gastos.map((g) => ({ k: k(), id: g.id, secao: g.secao, descricao: g.descricao,
     valor: paraEditar(g.valor), origem: g.origem, data: g.data })));
-  const [sujo, setSujo] = useState(!dados.existe);
+  const [salario, setSalario] = useState(campoResumo(dados.resumo.salario));
+  const [guardado, setGuardado] = useState(campoResumo(dados.resumo.guardado));
+  const [faturaR, setFaturaR] = useState(campoResumo(dados.fatura));
+  const [resumoMexido, setResumoMexido] = useState(!dados.resumo.existe && dados.resumo.copiadoDe !== null);
+  const [desfazer, setDesfazer] = useState<{ texto: string; restaurar: () => void } | null>(null);
+  const [sujo, setSujo] = useState(!dados.existe || resumoMexido);
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<{ texto: string; erro?: boolean } | null>(null);
   const [filtro, setFiltro] = useState<Filtro>("todos");
@@ -73,6 +80,14 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
     return (f: (v: T) => T) => { set(f); setSujo(true); setMsg(null); };
   }
   const mDesp = mexer(setDespesas), mMerc = mexer(setMercado), mExt = mexer(setExtras), mGastos = mexer(setGastos);
+  const mResumo = (set: (v: string) => void) => (v: string) => { set(v); setResumoMexido(true); setSujo(true); setMsg(null); };
+
+  // Tira uma linha da lista e oferece Desfazer na barra de baixo (nada vai para o banco antes do Salvar).
+  function tirar<T extends { k: number }>(m: (f: (v: T[]) => T[]) => void, lista: T[], item: T, texto: string) {
+    const i = lista.indexOf(item);
+    m((l) => l.filter((x) => x.k !== item.k));
+    setDesfazer({ texto, restaurar: () => m((l) => [...l.slice(0, i), item, ...l.slice(i)]) });
+  }
 
   // ===== Cálculos (os mesmos do banco, para ver antes de salvar) =====
   const rm = lerConta(rendaM), rn = lerConta(rendaN);
@@ -86,9 +101,10 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
   const itensGastos: ItemGastos[] = gastos.map((g, i) => ({ secao: g.secao as ItemGastos["secao"], ordem: i, descricao: g.descricao, valor: lerConta(g.valor) ?? 0 }));
   const casal = secoesGastosCasal(dados.formato, itensGastos);
   const totalExtras = soma(extras.map((e) => lerConta(e.valor)));
-  const pix = (parteN ?? 0) + (dados.fatura ?? 0) + (gastos.length ? casal.total : 0) + totalExtras;
+  const faturaPix = dados.resumo.faturaEditavel ? lerResumo(faturaR) : dados.fatura;
+  const pix = (parteN ?? 0) + (faturaPix ?? 0) + (gastos.length ? casal.total : 0) + totalExtras;
 
-  const invalidos = [rendaM, rendaN, ...despesas.map((d) => d.valor), ...mercado.map((m) => m.valor), ...extras.map((e) => e.valor),
+  const invalidos = [salario, guardado, faturaR, rendaM, rendaN, ...despesas.map((d) => d.valor), ...mercado.map((m) => m.valor), ...extras.map((e) => e.valor),
     ...gastos.map((g) => g.valor)].filter((v) => lerConta(v) === null).length;
 
   async function salvar() {
@@ -104,11 +120,15 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
       mercado: mercado.filter((m) => lerConta(m.valor) || m.local.trim())
         .map((m) => ({ data: m.data || null, valor: lerConta(m.valor) ?? 0, local: m.local.trim() || null })),
       extras: extras.filter((e) => e.rotulo.trim()).map((e) => ({ rotulo: e.rotulo.trim(), valor: lerConta(e.valor) ?? 0 })),
-    }, gastos.filter((g) => g.descricao.trim()).map((g) => ({ id: g.id, secao: g.secao, descricao: g.descricao.trim(), valor: lerConta(g.valor) ?? 0 })))
+    }, gastos.filter((g) => g.descricao.trim()).map((g) => ({ id: g.id, secao: g.secao, descricao: g.descricao.trim(), valor: lerConta(g.valor) ?? 0 })),
+    resumoMexido ? { salario: lerResumo(salario), guardado: lerResumo(guardado),
+      fatura: dados.resumo.faturaEditavel ? lerResumo(faturaR) : dados.fatura, despesas: pix - (faturaPix ?? 0) } : null)
       .catch(() => ({ ok: false as const, mensagem: "Não consegui falar com o servidor." }));
     setSalvando(false);
     if (!r.ok) { setMsg({ texto: r.mensagem, erro: true }); return; }
     setSujo(false);
+    setResumoMexido(false);
+    setDesfazer(null);
     setMsg({ texto: "Salvo ✅" });
     router.refresh();
   }
@@ -156,6 +176,29 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
         </div>
       </section>}
 
+      {ver("resumo") && <section className="panel">
+        <h2>Resumo do mês da Nathalia <small className="muted">{mesLongo(dados.resumo.mes)}</small></h2>
+        <p className="muted">
+          A base do orçamento dela: salário − guardado − fatura inicial − casa e compras conjuntas, dividido pelas semanas.
+          {dados.resumo.copiadoDe && ` Comecei com o salário e o guardado de ${mesLongo(dados.resumo.copiadoDe)}; confira.`}
+        </p>
+        <div className="fields">
+          <label>Salário <Valor valor={salario} onChange={mResumo(setSalario)} formatar={reais} /></label>
+          <label>Guardado <Valor valor={guardado} onChange={mResumo(setGuardado)} formatar={reais} /></label>
+          <label>
+            Fatura inicial{" "}
+            {dados.resumo.faturaEditavel ? <Valor valor={faturaR} onChange={mResumo(setFaturaR)} formatar={reais} />
+              : <strong>{reais(dados.fatura)}</strong>}
+          </label>
+          <p className="muted">
+            {dados.resumo.faturaEditavel
+              ? "Valor da fatura no começo do mês. Depois que o mês começa, ela muda pelo botão Atualizar da guia Nathalia."
+              : "O mês já começou: a fatura muda pelo botão Atualizar da guia Nathalia, que guarda o histórico."}
+            {" "}Casa + compras conjuntas vêm destas contas: <strong>{reais(pix - (faturaPix ?? 0))}</strong>.
+          </p>
+        </div>
+      </section>}
+
       {ver("casa") && <section className="panel">
         <h2>Despesas da casa</h2>
         <div className="table-wrap">
@@ -175,7 +218,7 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
                     </td>
                     <td className="amount muted">{fracaoN === null || v === null ? "--" : reais(v - Math.round(v * fracaoN))}</td>
                     <td className="amount muted">{fracaoN === null || v === null ? "--" : reais(Math.round(v * fracaoN))}</td>
-                    <td><Remover onClick={() => mDesp((l) => l.filter((x) => x.k !== d.k))} /></td>
+                    <td><Remover onClick={() => tirar(mDesp, despesas, d, "Despesa removida.")} /></td>
                   </tr>
                 );
               })}
@@ -209,7 +252,7 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
                   <td className="amount"><Valor valor={m.valor} onChange={(v) => mMerc((l) => l.map((x) => (x.k === m.k ? { ...x, valor: v } : x)))} /></td>
                   <td><input value={m.local} aria-label="Onde" placeholder="Ex.: Guanabara"
                     onChange={(e) => mMerc((l) => l.map((x) => (x.k === m.k ? { ...x, local: e.target.value } : x)))} /></td>
-                  <td><Remover onClick={() => mMerc((l) => l.filter((x) => x.k !== m.k))} /></td>
+                  <td><Remover onClick={() => tirar(mMerc, mercado, m, "Compra removida.")} /></td>
                 </tr>
               ))}
             </tbody>
@@ -240,7 +283,7 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
                           {g.origem === "chat" && <small className="selo">chat{g.data ? ` · ${g.data.slice(8, 10)}/${g.data.slice(5, 7)}` : ""}</small>}
                         </td>
                         <td className="amount"><Valor valor={g.valor} onChange={(v) => mGastos((l) => l.map((x) => (x.k === g.k ? { ...x, valor: v } : x)))} /></td>
-                        <td><Remover onClick={() => mGastos((l) => l.filter((x) => x.k !== g.k))} /></td>
+                        <td><Remover onClick={() => tirar(mGastos, gastos, g, "Gasto removido.")} /></td>
                       </tr>
                     ))}
                   </tbody>
@@ -263,14 +306,14 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
           <table className="editavel">
             <tbody>
               <tr><td>Casa <small>parte dela nas despesas</small></td><td className="amount">{reais(parteN)}</td><td /></tr>
-              <tr><td>Cartão <small>fatura atual de {mesLongo(anterior(dados.mes))}</small></td><td className="amount">{reais(dados.fatura)}</td><td /></tr>
+              <tr><td>Cartão <small>fatura inicial de {mesLongo(anterior(dados.mes))}</small></td><td className="amount">{reais(faturaPix)}</td><td /></tr>
               <tr><td>Gastos {dados.mes.slice(0, 4)} <small>gastos do casal</small></td><td className="amount">{reais(gastos.length ? casal.total : 0)}</td><td /></tr>
               {extras.map((e) => (
                 <tr key={e.k}>
                   <td><input value={e.rotulo} aria-label="Extra" placeholder="Ex.: Iphone 3/10"
                     onChange={(ev) => mExt((l) => l.map((x) => (x.k === e.k ? { ...x, rotulo: ev.target.value } : x)))} /></td>
                   <td className="amount"><Valor valor={e.valor} onChange={(v) => mExt((l) => l.map((x) => (x.k === e.k ? { ...x, valor: v } : x)))} /></td>
-                  <td><Remover onClick={() => mExt((l) => l.filter((x) => x.k !== e.k))} /></td>
+                  <td><Remover onClick={() => tirar(mExt, extras, e, "Extra removido.")} /></td>
                 </tr>
               ))}
             </tbody>
@@ -278,13 +321,16 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
           </table>
         </div>
         <button type="button" className="secundario" onClick={() => mExt((l) => [...l, { k: k(), rotulo: "", valor: "" }])}>+ Extra</button>
-        <p className="muted">Despesas de casa + compras conjuntas da Nathalia = Pix − Cartão = <strong>{reais(pix - (dados.fatura ?? 0))}</strong>.</p>
+        <p className="muted">Despesas de casa + compras conjuntas da Nathalia = Pix − Cartão = <strong>{reais(pix - (faturaPix ?? 0))}</strong>.</p>
       </section>}
 
       <div className="barra-salvar">
         <span className={msg?.erro ? "negative" : "muted"} role="status">
-          {msg?.texto ?? (sujo ? "Alterações não salvas." : "Tudo salvo.")}
+          {msg?.texto ?? desfazer?.texto ?? (sujo ? "Alterações não salvas." : "Tudo salvo.")}
         </span>
+        {desfazer && !msg && (
+          <button type="button" className="secundario" onClick={() => { desfazer.restaurar(); setDesfazer(null); }}>Desfazer</button>
+        )}
         <button type="button" className="primary" onClick={salvar} disabled={salvando || (!sujo && dados.existe)}>
           {salvando ? "Salvando..." : "Salvar mês"}
         </button>
@@ -294,9 +340,10 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
 }
 
 // Filtros da tela: Renda e Pix só aparecem em "Todos". Só esconde; o que não foi salvo continua valendo.
-type Filtro = "todos" | "casa" | "mercado" | "casal";
+type Filtro = "todos" | "resumo" | "casa" | "mercado" | "casal";
 const FILTROS: { chave: Filtro; nome: string }[] = [
   { chave: "todos", nome: "Todos" },
+  { chave: "resumo", nome: "Resumo do mês" },
   { chave: "casa", nome: "Despesas da casa" },
   { chave: "mercado", nome: "Mercado" },
   { chave: "casal", nome: "Gastos do casal" },
@@ -306,18 +353,21 @@ const anterior = (mes: string) => {
   const [a, m] = mes.split("-").map(Number);
   return m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, "0")}`;
 };
+// No resumo, vazio é "não preenchido" (o orçamento avisa) e zero aparece como R$ 0,00.
+const campoResumo = (c: number | null) => (c === null ? "" : reais(c));
+const lerResumo = (t: string) => (t.trim() ? lerConta(t) : null);
 const pct = (f: number) => `${(f * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
 const chaveSecao = (s: string) => (s === "cartao_mateus" ? "cartaoMateus" : s === "cartao_nathalia" ? "cartaoNathalia" : "compras");
 
 // Campo de valor: aceita 1.234,56 e contas simples (32+112). Ao sair do campo, vira "R$ 1.234,56"
 // (uma conta vira o resultado). Fica vermelho se não der para ler.
-function Valor({ valor, onChange }: { valor: string; onChange: (v: string) => void }) {
+function Valor({ valor, onChange, formatar = paraEditar }: { valor: string; onChange: (v: string) => void; formatar?: (c: number) => string }) {
   const lido = lerConta(valor);
   return (
     <input className="valor" inputMode="decimal" value={valor} aria-invalid={lido === null} placeholder="R$ 0,00"
       title={lido === null ? "Não consegui ler este valor" : undefined}
       onChange={(e) => onChange(e.target.value)}
-      onBlur={() => { if (lido !== null && paraEditar(lido) !== valor) onChange(paraEditar(lido)); }} />
+      onBlur={() => { if (lido !== null && valor.trim() && formatar(lido) !== valor) onChange(formatar(lido)); }} />
   );
 }
 

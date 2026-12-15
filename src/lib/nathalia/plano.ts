@@ -7,7 +7,7 @@
 // (planilha atualizada) é repartida entre a semana em que aconteceu e as que faltam. A exceção é o crédito
 // das compras divididas no cartão da Nathalia: ela já pagou a compra cheia na fatura daquela semana, então a
 // metade volta inteira na semana em que a compra entra na planilha.
-import { segundasDoMes, somarDias } from "@/lib/datas";
+import { mesLongo, segundasDoMes, somarDias, somarMeses } from "@/lib/datas";
 
 export type Resumo = {
   salario: number | null;
@@ -49,7 +49,7 @@ export function planoSemanal(
 ): Plano {
   const { salario, guardado, fatura_atual, despesas_casa } = resumo;
   if (salario === null || guardado === null || fatura_atual === null || despesas_casa === null) {
-    return { ok: false, aviso: `Faltam valores de ${mes} (salário, guardado, fatura atual ou despesas de casa). Preencha no Supabase, tabela resumo_mes.` };
+    return { ok: false, aviso: `Faltam valores de ${mesLongo(mes)} (salário, guardado ou fatura inicial). Preencha na tela Contas, em Resumo do mês (contas de ${mesLongo(somarMeses(mes, 1))}).` };
   }
   const segundas = segundasDoMes(mes);
   const ultimoDia = somarDias(segundas[segundas.length - 1], 6);

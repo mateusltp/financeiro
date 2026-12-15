@@ -59,16 +59,20 @@ async function carregarMes(supabase: Supa, mes: string, mesesCasa: string[]): Pr
   const existe = mesesCasa.includes(mes);
   // Mês novo: começa com renda, despesas e extras do último mês antes dele (o mercado começa vazio).
   const base = existe ? mes : [...mesesCasa].reverse().find((m) => m < mes) ?? null;
-  const [casaQ, despQ, mercQ, consQ, gMesQ, itensQ, faturaQ] = await Promise.all([
+  const mesNathalia = somarMeses(mes, -1);
+  const [casaQ, despQ, mercQ, consQ, gMesQ, itensQ, faturaQ, resumoAntesQ] = await Promise.all([
     supabase.from("casa_mes").select("renda_mateus, renda_nathalia, atualizado_em").eq("mes", base ?? "").maybeSingle(),
     supabase.from("casa_despesa").select("descricao, valor").eq("mes", base ?? "").order("ordem"),
     supabase.from("casa_mercado").select("data, valor, local").eq("mes", mes).order("ordem"),
     supabase.from("casa_consolidado").select("chave, rotulo, valor").eq("mes", base ?? "").order("posicao"),
     supabase.from("gastos_casal_mes").select("formato").eq("mes", mes).maybeSingle(),
     supabase.from("gastos_casal_item").select("id, secao, descricao, valor, origem, data").eq("mes", mes).order("secao").order("ordem"),
-    supabase.from("resumo_mes").select("fatura_atual").eq("mes", somarMeses(mes, -1)).maybeSingle(),
+    supabase.from("resumo_mes").select("salario, guardado, fatura_atual").eq("mes", mesNathalia).maybeSingle(),
+    // Sem resumo do mês dela ainda: começa com salário e guardado do último mês preenchido.
+    supabase.from("resumo_mes").select("mes, salario, guardado").lt("mes", mesNathalia)
+      .not("salario", "is", null).order("mes", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  const erro = casaQ.error ?? despQ.error ?? mercQ.error ?? consQ.error ?? gMesQ.error ?? itensQ.error ?? faturaQ.error;
+  const erro = casaQ.error ?? despQ.error ?? mercQ.error ?? consQ.error ?? gMesQ.error ?? itensQ.error ?? faturaQ.error ?? resumoAntesQ.error;
   if (erro) return { erro: erro.message };
   const mercadoTambem = (d: string) => !existe && d.trim().toLowerCase() === "mercado";
   return {
@@ -89,5 +93,16 @@ async function carregarMes(supabase: Supa, mes: string, mesesCasa: string[]): Pr
       id: i.id, secao: i.secao, descricao: i.descricao, valor: Number(i.valor), origem: i.origem, data: i.data,
     })),
     fatura: faturaQ.data?.fatura_atual == null ? null : Number(faturaQ.data.fatura_atual),
+    resumo: {
+      mes: mesNathalia,
+      existe: Boolean(faturaQ.data),
+      copiadoDe: faturaQ.data ? null : resumoAntesQ.data?.mes ?? null,
+      salario: num(faturaQ.data ? faturaQ.data.salario : resumoAntesQ.data?.salario),
+      guardado: num(faturaQ.data ? faturaQ.data.guardado : resumoAntesQ.data?.guardado),
+      // A fatura de um mês que já começou só muda pelo Atualizar da guia Nathalia (grava o histórico).
+      faturaEditavel: faturaQ.data?.fatura_atual == null || mesNathalia > hojeSP().slice(0, 7),
+    },
   };
 }
+
+const num = (v: number | string | null | undefined) => (v == null ? null : Number(v));

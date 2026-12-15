@@ -248,6 +248,13 @@ button.remover:hover { color: #b84640; }
 .semana-hero.alerta > span, .semana-hero.alerta small, .semana-hero.alerta dt { color: #f6d9d6; }
 .semana-hero > strong { display: block; font-size: 44px; letter-spacing: -1.5px; margin: 6px 0 4px; font-variant-numeric: tabular-nums; }
 .semana-hero > small { display: block; font-size: 12px; color: #c9e8dd; }
+.semana-barra { margin-top: 14px; }
+.semana-barra > div { height: 8px; border-radius: 99px; background: rgba(255, 255, 255, .22); overflow: hidden; }
+.semana-barra i { display: block; height: 100%; border-radius: 99px; background: #fff; transition: width .3s; }
+.semana-barra small { display: block; margin-top: 6px; font-size: 12px; color: #c9e8dd; }
+.semana-hero.alerta .semana-barra small { color: #f6d9d6; }
+.desfazer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; margin: 0 0 12px; border-radius: 10px; background: #1f2a37; color: #fff; font-size: 13px; }
+.desfazer button { min-height: 40px; background: none; border: 0; color: #7fd3b8; font-weight: 700; padding: 0 8px; cursor: pointer; }
 .semana-hero dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 18px 0 0; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .25); }
 .semana-hero dt { font-size: 11px; color: #c9e8dd; }
 .semana-hero dd { margin: 3px 0 0; font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; }
