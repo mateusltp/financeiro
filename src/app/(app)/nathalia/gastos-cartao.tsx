@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
 import { reais } from "@/lib/dinheiro";
+import { excluirGastoCartao } from "./acoes";
 
 export type Gasto = {
   id: string;
@@ -50,10 +50,10 @@ function LinhaGasto({ gasto, onMsg }: { gasto: Gasto; onMsg: (m: { texto: string
   async function excluir() {
     if (!confirmar) return setConfirmar(true);
     setOcupado(true);
-    const { error } = await createClient().rpc("excluir_gasto_cartao", { p_id: gasto.id });
+    const r = await excluirGastoCartao(gasto.id).catch(() => ({ ok: false as const, mensagem: "Não consegui falar com o servidor." }));
     setOcupado(false);
-    if (error) return onMsg({ texto: error.message, erro: true });
-    onMsg({ texto: "Gasto excluído e retirado da fatura atual." });
+    if (!r.ok) return onMsg({ texto: r.mensagem, erro: true });
+    onMsg({ texto: "Gasto excluído: saiu da fatura atual (e das contas, se veio do chat)." });
     router.refresh();
   }
 

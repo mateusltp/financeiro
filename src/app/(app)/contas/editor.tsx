@@ -29,9 +29,9 @@ type Gasto = { k: number; id?: string; secao: string; descricao: string; valor: 
 
 const SECOES: Record<"secoes" | "antigo", { chave: string; titulo: string; nota: string }[]> = {
   secoes: [
-    { chave: "compras", titulo: "Compras divididas por 2", nota: "A Nathalia paga metade." },
+    { chave: "compras", titulo: "Gastos no cartão do Mateus", nota: "Divididos por 2: a Nathalia paga metade." },
     { chave: "cartao_mateus", titulo: "Gastos da Nathalia no cartão do Mateus", nota: "A Nathalia paga 100%." },
-    { chave: "cartao_nathalia", titulo: "Compras divididas no cartão da Nathalia", nota: "Ela já pagou a compra cheia: a metade do Mateus é descontada." },
+    { chave: "cartao_nathalia", titulo: "Gastos no cartão da Nathalia", nota: "Divididos por 2: ela já pagou a compra cheia, a metade do Mateus é descontada." },
   ],
   antigo: [
     { chave: "compras", titulo: "Compras divididas por 2", nota: "A Nathalia paga metade." },

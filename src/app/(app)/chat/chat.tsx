@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { reais } from "@/lib/dinheiro";
-import type { Cartao, Divisao } from "@/lib/chat/entender-gasto";
+import { CATEGORIAS, type Categoria } from "@/lib/chat/entender-gasto";
 import { desfazerGastoChat, lancarGastoChat, saldoSemanaAtual, type Lancamento } from "./acoes";
 
 type Msg = {
@@ -16,7 +16,14 @@ type Msg = {
   // Mensagem "Pronto": guarda o gasto lançado para o botão Desfazer.
   lancado?: Gasto & { lancamento: Lancamento; estado: "feito" | "desfazendo" | "desfeito" };
 };
-type Gasto = { descricao: string; valor: number; parcelas: number; cartao: Cartao; divisao: Divisao };
+type Gasto = { descricao: string; valor: number; parcelas: number; categoria: Categoria };
+
+// As 3 categorias dos gastos do casal, com o nome da seção na tela Contas.
+const NOMES: Record<Categoria, { botao: string; secao: string }> = {
+  cartao_nathalia: { botao: "Cartão Nathalia, dividido", secao: "Gastos no cartão da Nathalia" },
+  compras: { botao: "Cartão Mateus, dividido", secao: "Gastos no cartão do Mateus" },
+  cartao_mateus: { botao: "Só meu, cartão Mateus", secao: "Gastos da Nathalia no cartão do Mateus" },
+};
 
 // A primeira parcela leva o resto da divisão (mesma regra do banco, lancar_gasto_cartao).
 const primeiraParcela = (g: Gasto) => g.valor - Math.floor(g.valor / g.parcelas) * (g.parcelas - 1);
@@ -24,24 +31,21 @@ const comoPaga = (g: Gasto) => g.parcelas > 1
   ? `${reais(g.valor)} em ${g.parcelas}x (1ª parcela de ${reais(primeiraParcela(g))})`
   : `${reais(g.valor)} à vista`;
 const metadeDe = (c: number) => Math.round(c / 2);
-const rotulo = (g: Gasto) => `cartão ${g.cartao === "nathalia" ? "da Nathalia" : "do Mateus"}, ${g.divisao === "dividido" ? "dividido" : "só seu"}`;
+const rotulo = (g: Gasto) => `em "${NOMES[g.categoria].secao}"`;
 
-// O que acontece ao confirmar, conforme o cartão e a divisão.
+// O que acontece ao confirmar, conforme a categoria.
 function comoFica(g: Gasto): string {
   const p = primeiraParcela(g);
   const quanto = g.parcelas > 1 ? `A 1ª parcela (${reais(p)})` : reais(g.valor);
   const cada = g.parcelas > 1 ? " por mês" : "";
-  if (g.cartao === "nathalia" && g.divisao === "dela") return `${quanto} entra na fatura atual e sai da semana. Não entra nos gastos do casal.`;
-  if (g.cartao === "nathalia") {
-    return `${quanto} entra na fatura atual. A metade do Mateus volta, então saem ${reais(p - metadeDe(p))} da semana. ` +
-      `Entra nos gastos do casal em "Cartão da Nathalia".`;
+  if (g.categoria === "cartao_nathalia") {
+    return `${quanto} entra na fatura atual. A metade do Mateus volta, então saem ${reais(p - metadeDe(p))} da semana.`;
   }
-  if (g.divisao === "dividido") {
+  if (g.categoria === "compras") {
     return `Sua metade (${reais(metadeDe(p))}${cada}) entra nas despesas de casa + compras, repartida nas semanas que faltam. ` +
-      `Entra nos gastos do casal em "Compras divididas". A fatura atual não muda.`;
+      `A fatura atual não muda.`;
   }
-  return `${reais(p)}${cada} entra nas despesas de casa + compras, repartido nas semanas que faltam. ` +
-    `Entra nos gastos do casal em "Cartão do Mateus". A fatura atual não muda.`;
+  return `${reais(p)}${cada} entra nas despesas de casa + compras, repartido nas semanas que faltam. A fatura atual não muda.`;
 }
 
 const textoSaldo = (r: { saldo: number } | null) => !r ? ""
@@ -71,8 +75,9 @@ const textoPergunta = (g: Gasto) => `Entendi: ${g.descricao}, ${comoPaga(g)}, ${
 const agora = () => new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
 const BOAS_VINDAS = "Oi! Me conta o que você gastou, por escrito ou pelo microfone. Por exemplo: \"gastei 180 no posto\", " +
-  "\"tênis 600 em 3x\" ou \"presente de 100 no cartão do Mateus, só meu\". Sem dizer nada, entendo cartão da Nathalia, dividido. " +
-  "Eu mostro o que entendi e só lanço (na fatura atual e nos gastos do casal) depois que você confirmar. " +
+  "\"tênis 600 em 3x\", \"mercado 300 no cartão do Mateus\" ou \"presente de 100, só meu\" (no cartão do Mateus). " +
+  "Sem dizer nada, entendo cartão da Nathalia, dividido. " +
+  "Eu mostro o que entendi e só lanço (nos gastos do casal e, no seu cartão, na fatura atual) depois que você confirmar. " +
   "Nas compras parceladas, entra na fatura atual só a 1ª parcela.";
 
 // Chat de lançamentos no estilo WhatsApp: o Gemini lê a frase, a tela mostra o que entendeu
@@ -114,7 +119,7 @@ export function ChatGastos() {
       if (!r.ok) responder(id, { texto: r.mensagem });
       else {
         const g: Gasto = { descricao: r.descricao, valor: r.valor, parcelas: r.parcelas || 1,
-          cartao: r.cartao === "mateus" ? "mateus" : "nathalia", divisao: r.divisao === "dela" ? "dela" : "dividido" };
+          categoria: CATEGORIAS.includes(r.categoria) ? r.categoria : "cartao_nathalia" };
         responder(id, { texto: textoPergunta(g), gasto: { ...g, estado: "pergunta" } });
       }
     } catch {
@@ -128,7 +133,7 @@ export function ChatGastos() {
     if (!m.gasto) return;
     const g = m.gasto;
     mudar(m.id, { gasto: { ...g, estado: "gravando" } });
-    const r = await lancarGastoChat({ descricao: g.descricao, valor: g.valor, parcelas: g.parcelas, cartao: g.cartao, divisao: g.divisao })
+    const r = await lancarGastoChat({ descricao: g.descricao, valor: g.valor, parcelas: g.parcelas, categoria: g.categoria })
       .catch(() => ({ ok: false as const, mensagem: "Não consegui falar com o servidor." }));
     if (!r.ok) {
       mudar(m.id, { texto: `${r.mensagem} Tento de novo?`, gasto: { ...g, estado: "pergunta" } });
@@ -163,7 +168,7 @@ export function ChatGastos() {
     router.refresh();
   }
 
-  // Troca o cartão ou a divisão antes de confirmar.
+  // Troca a categoria antes de confirmar.
   function ajustar(m: Msg, mudanca: Partial<Gasto>) {
     if (!m.gasto || m.gasto.estado !== "pergunta") return;
     const g = { ...m.gasto, ...mudanca };
@@ -240,10 +245,8 @@ export function ChatGastos() {
                 <span className="wpp-texto">{m.texto}</span>
                 {m.gasto && (m.gasto.estado === "pergunta" || m.gasto.estado === "gravando") && (
                   <div className="wpp-opcoes">
-                    <Opcoes rotulo="Cartão" valor={m.gasto.cartao} desativado={m.gasto.estado === "gravando"}
-                      opcoes={[["nathalia", "Nathalia"], ["mateus", "Mateus"]]} onEscolher={(cartao) => ajustar(m, { cartao })} />
-                    <Opcoes rotulo="Divisão" valor={m.gasto.divisao} desativado={m.gasto.estado === "gravando"}
-                      opcoes={[["dividido", "Dividido"], ["dela", "Só meu"]]} onEscolher={(divisao) => ajustar(m, { divisao })} />
+                    <Opcoes rotulo="Onde entra" valor={m.gasto.categoria} desativado={m.gasto.estado === "gravando"}
+                      opcoes={CATEGORIAS.map((c) => [c, NOMES[c].botao])} onEscolher={(categoria) => ajustar(m, { categoria })} />
                   </div>
                 )}
                 {m.gasto && (m.gasto.estado === "pergunta" || m.gasto.estado === "gravando") && (

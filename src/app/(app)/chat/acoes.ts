@@ -5,7 +5,7 @@ import { isAllowedEmail } from "@/lib/auth";
 import { hojeSP, somarMeses } from "@/lib/datas";
 import { planoSemanal, type GastoLancado } from "@/lib/nathalia/plano";
 import { despesasDaPlanilha, registrarDespesas } from "@/lib/nathalia/despesas";
-import type { Cartao, Divisao } from "@/lib/chat/entender-gasto";
+import { CATEGORIAS, type Categoria } from "@/lib/chat/entender-gasto";
 
 // Quanto sobra na semana atual, com o mesmo cálculo da tela da Nathalia.
 // Usado pelo chat logo depois de lançar ou desfazer um gasto.
@@ -28,16 +28,10 @@ export async function saldoSemanaAtual(): Promise<{ saldo: number } | null> {
   return semana ? { saldo: semana.saldo } : null;
 }
 
-export type GastoChat = { descricao: string; valor: number; parcelas: number; cartao: Cartao; divisao: Divisao };
+export type GastoChat = { descricao: string; valor: number; parcelas: number; categoria: Categoria };
 // O que foi lançado, para o Desfazer: o gasto na fatura atual (id) e o lançamento nos gastos do casal.
 export type Lancamento = { id: string | null; parcela: number | null; casal: string | null };
 
-type SecaoCasal = "compras" | "cartao_mateus" | "cartao_nathalia";
-// Seção dos gastos do casal. Cartão da Nathalia só dela não entra (só fatura atual).
-function secaoDe(g: Pick<GastoChat, "cartao" | "divisao">): SecaoCasal | null {
-  if (g.cartao === "mateus") return g.divisao === "dividido" ? "compras" : "cartao_mateus";
-  return g.divisao === "dividido" ? "cartao_nathalia" : null;
-}
 
 async function usuarioLiberado() {
   const supabase = await createClient();
@@ -47,8 +41,9 @@ async function usuarioLiberado() {
 }
 
 // Lança um gasto confirmado no chat:
-//   1. gastos do casal do mês seguinte (o bloco que a Nathalia paga), se for dividido ou no cartão do Mateus;
-//   2. fatura atual, se for no cartão da Nathalia (a parcela sai inteira da semana atual);
+//   1. gastos do casal do mês seguinte (o bloco que a Nathalia paga), sempre numa das 3 categorias;
+//   2. fatura atual, se for no cartão da Nathalia (a parcela sai inteira da semana atual), ligada ao
+//      lançamento do passo 1 (gasto_cartao.lancamento_casal): excluir da fatura tira também dos gastos do casal;
 //   3. registra a mudança das despesas: a metade do Mateus volta na semana atual (cartão da Nathalia),
 //      e as compras no cartão do Mateus entram nas semanas que faltam.
 // Se o passo 2 falhar, o passo 1 é desfeito.
@@ -57,38 +52,34 @@ export async function lancarGastoChat(g: GastoChat): Promise<{ ok: true; lancame
     const supabase = await usuarioLiberado();
     const valor = Math.round(Number(g.valor));
     const parcelas = Math.round(Number(g.parcelas));
-    if (!["nathalia", "mateus"].includes(g.cartao) || !["dividido", "dela"].includes(g.divisao)) {
-      return { ok: false, mensagem: "Cartão ou divisão inválidos." };
-    }
+    if (!CATEGORIAS.includes(g.categoria)) return { ok: false, mensagem: "Categoria inválida." };
     const descricao = String(g.descricao ?? "").trim().slice(0, 70) || "Gasto";
     const hoje = hojeSP();
     const mes = hoje.slice(0, 7);
-    const secao = secaoDe(g);
 
-    let casal: string | null = null;
-    if (secao) {
-      const { data, error } = await supabase.rpc("lancar_gasto_casal", {
-        p_mes: somarMeses(mes, 1), p_secao: secao, p_descricao: descricao, p_total: valor, p_parcelas: parcelas,
-      });
-      if (error) return { ok: false, mensagem: error.message };
-      casal = data as string;
-    }
+    const lancado = await supabase.rpc("lancar_gasto_casal", {
+      p_mes: somarMeses(mes, 1), p_secao: g.categoria, p_descricao: descricao, p_total: valor, p_parcelas: parcelas,
+    });
+    if (lancado.error) return { ok: false, mensagem: lancado.error.message };
+    const casal = lancado.data as string;
 
     let id: string | null = null;
     let parcela: number | null = null;
-    if (g.cartao === "nathalia") {
+    if (g.categoria === "cartao_nathalia") {
       const { data, error } = await supabase.rpc("lancar_gasto_cartao", {
         p_mes: mes, p_descricao: descricao, p_total: valor, p_parcelas: parcelas, p_desconto: "semana", p_origem: "chat",
       });
       if (error) {
-        if (casal) await supabase.rpc("excluir_gasto_casal", { p_lancamento: casal });
+        await supabase.rpc("excluir_gasto_casal", { p_lancamento: casal });
         return { ok: false, mensagem: error.message };
       }
       const r = (data as { id: string; parcela: number }[])[0];
       id = r.id;
       parcela = Number(r.parcela);
+      const ligado = await supabase.from("gasto_cartao").update({ lancamento_casal: casal }).eq("id", id);
+      if (ligado.error) console.error("Ligar gasto ao lançamento do casal:", ligado.error);
     }
-    if (casal) await registrarDespesas(supabase, hoje).catch((e) => console.error("Registrar despesas:", e));
+    await registrarDespesas(supabase, hoje).catch((e) => console.error("Registrar despesas:", e));
     return { ok: true, lancamento: { id, parcela, casal } };
   } catch (e) {
     return { ok: false, mensagem: e instanceof Error ? e.message : String(e) };
@@ -109,7 +100,7 @@ export async function desfazerGastoChat(l: Lancamento): Promise<{ ok: true } | {
         return { ok: false, mensagem: `${l.casal ? "Saiu dos gastos do casal, mas não" : "Não"} consegui tirar da fatura: ${error.message}` };
       }
     }
-    if (l.casal) await registrarDespesas(supabase, hojeSP()).catch((e) => console.error("Registrar despesas:", e));
+    await registrarDespesas(supabase, hojeSP()).catch((e) => console.error("Registrar despesas:", e));
     return { ok: true };
   } catch (e) {
     return { ok: false, mensagem: e instanceof Error ? e.message : String(e) };

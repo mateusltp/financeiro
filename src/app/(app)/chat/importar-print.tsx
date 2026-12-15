@@ -11,13 +11,13 @@ type Linha = CompraLida & { k: number; destino: Destino };
 
 const DESTINOS: Record<"mateus" | "nathalia", { valor: Destino; nome: string }[]> = {
   mateus: [
-    { valor: "ignorar", nome: "Só do Mateus" },
-    { valor: "compras", nome: "Dividido (/2)" },
-    { valor: "cartao_mateus", nome: "100% Nathalia" },
+    { valor: "ignorar", nome: "Não entra (só do Mateus)" },
+    { valor: "compras", nome: "Cartão Mateus, dividido" },
+    { valor: "cartao_mateus", nome: "Da Nathalia (100%)" },
   ],
   nathalia: [
-    { valor: "ignorar", nome: "Só da Nathalia" },
-    { valor: "cartao_nathalia", nome: "Dividido (/2)" },
+    { valor: "ignorar", nome: "Não entra (só da Nathalia)" },
+    { valor: "cartao_nathalia", nome: "Cartão Nathalia, dividido" },
   ],
 };
 const NOME_DESTINO: Record<string, string> = {
