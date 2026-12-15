@@ -60,6 +60,8 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
   const [sujo, setSujo] = useState(!dados.existe);
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<{ texto: string; erro?: boolean } | null>(null);
+  const [filtro, setFiltro] = useState<Filtro>("todos");
+  const ver = (f: Filtro) => filtro === "todos" || filtro === f;
 
   useEffect(() => {
     if (!sujo) return;
@@ -127,6 +129,12 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
             {meses.map((m) => <option key={m.valor} value={m.valor}>{m.nome}</option>)}
           </select>
         </label>
+        <div className="subtabs" role="group" aria-label="Mostrar">
+          {FILTROS.map((f) => (
+            <button key={f.chave} type="button" className={f.chave === filtro ? "active" : undefined}
+              aria-pressed={f.chave === filtro} onClick={() => setFiltro(f.chave)}>{f.nome}</button>
+          ))}
+        </div>
       </div>
       <p className="muted">
         As contas de {nomeMes(dados.mes)} (mercado e compras do mês anterior) entram no orçamento da Nathalia de {nomeMes(anterior(dados.mes))}.
@@ -138,7 +146,7 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
         </p>
       )}
 
-      <section className="panel">
+      {filtro === "todos" && <section className="panel">
         <h2>Renda</h2>
         <div className="fields">
           <label>Mateus <Valor valor={rendaM} onChange={(v) => { setRendaM(v); setSujo(true); }} /></label>
@@ -148,9 +156,9 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
               : `Mateus paga ${pct(1 - fracaoN)} e a Nathalia ${pct(fracaoN)} das despesas da casa.`}
           </p>
         </div>
-      </section>
+      </section>}
 
-      <section className="panel">
+      {ver("casa") && <section className="panel">
         <h2>Despesas da casa</h2>
         <div className="table-wrap">
           <table className="editavel">
@@ -187,9 +195,9 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
           </table>
         </div>
         <button type="button" className="secundario" onClick={() => mDesp((l) => [...l, { k: k(), descricao: "", valor: "" }])}>+ Despesa</button>
-      </section>
+      </section>}
 
-      <section className="panel">
+      {ver("mercado") && <section className="panel">
         <h2>Mercado</h2>
         <p className="muted">Com compras aqui, a despesa Mercado vira a soma delas.</p>
         <div className="table-wrap">
@@ -212,9 +220,9 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
         </div>
         <button type="button" className="secundario"
           onClick={() => mMerc((l) => [...l, { k: k(), data: hojeSP(), valor: "", local: "" }])}>+ Compra de mercado</button>
-      </section>
+      </section>}
 
-      <section className="panel">
+      {ver("casal") && <section className="panel">
         <h2>Gastos do casal</h2>
         <p className="muted">O que a Nathalia lança pelo chat aparece aqui marcado como “chat”.</p>
         {SECOES[dados.formato].map((s) => {
@@ -249,9 +257,9 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
           );
         })}
         <p className="total-linha">Total dos gastos do casal para a Nathalia: <strong>{reais(casal.total)}</strong></p>
-      </section>
+      </section>}
 
-      <section className="panel">
+      {filtro === "todos" && <section className="panel">
         <h2>O que a Nathalia paga (Pix)</h2>
         <div className="table-wrap">
           <table className="editavel">
@@ -273,7 +281,7 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
         </div>
         <button type="button" className="secundario" onClick={() => mExt((l) => [...l, { k: k(), rotulo: "", valor: "" }])}>+ Extra</button>
         <p className="muted">Despesas de casa + compras conjuntas da Nathalia = Pix − Cartão = <strong>{reais(pix - (dados.fatura ?? 0))}</strong>.</p>
-      </section>
+      </section>}
 
       <div className="barra-salvar">
         <span className={msg?.erro ? "negative" : "muted"} role="status">
@@ -286,6 +294,15 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
     </div>
   );
 }
+
+// Filtros da tela: Renda e Pix só aparecem em "Todos". Só esconde; o que não foi salvo continua valendo.
+type Filtro = "todos" | "casa" | "mercado" | "casal";
+const FILTROS: { chave: Filtro; nome: string }[] = [
+  { chave: "todos", nome: "Todos" },
+  { chave: "casa", nome: "Despesas da casa" },
+  { chave: "mercado", nome: "Mercado" },
+  { chave: "casal", nome: "Gastos do casal" },
+];
 
 const anterior = (mes: string) => {
   const [a, m] = mes.split("-").map(Number);

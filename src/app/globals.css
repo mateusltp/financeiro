@@ -105,7 +105,8 @@ td small { display: block; color: #748194; font-size: 11px; margin-top: 5px; }
 /* Casa: abas, barras e totais (de legacy/Index.html) */
 .subtabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; }
 .subtabs a { padding: 8px 14px; border-radius: 999px; border: 1px solid #d5dfe6; background: white; color: inherit; text-decoration: none; font-weight: 650; font-size: 14px; }
-.subtabs a.active { background: #e7f5ef; color: #087259; border-color: #087259; }
+.subtabs button { padding: 8px 14px; border-radius: 999px; border: 1px solid #d5dfe6; background: white; color: inherit; font: inherit; font-weight: 650; font-size: 14px; cursor: pointer; }
+.subtabs a.active, .subtabs button.active { background: #e7f5ef; color: #087259; border-color: #087259; }
 .actions .subtabs { margin: 0; }
 .cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 /* Painel dentro de uma linha de cards (ex.: "Atualizar fatura atual" ao lado do Disponível) */
