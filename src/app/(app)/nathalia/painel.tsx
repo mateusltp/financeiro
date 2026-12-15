@@ -49,7 +49,6 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], gastos, histDespesasQ.data ?? [],
     despesas?.creditoCartao ?? 0);
   const semanaAtual = plano.ok ? plano.semanas.find((s) => s.atual) : undefined;
-  const estourou = semanaAtual ? semanaAtual.saldo < 0 : false;
   // Lembrete: no mês corrente, enquanto a fatura não foi atualizada pelo botão (histórico "manual").
   const faltaAtualizar = mes === hoje.slice(0, 7) && resumo.fatura_atual !== null &&
     !(historicoQ.data ?? []).some((h) => h.origem === "manual");
@@ -80,7 +79,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
           <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)}
             acao={mes === hoje.slice(0, 7) ? <AtualizarFatura mes={mes} /> : undefined} />
         );
-        const casa = <Card rotulo="Despesas de casa + compras conjuntas" valor={reais(resumo.despesas_casa)} />;
+        const casa = <Card rotulo="Casa + compras conjuntas" valor={reais(resumo.despesas_casa)} />;
         const proximas = <Card rotulo="Parcelas do próximo mês" valor={reais(parcelas)} nota={notaParcelas} />;
         if (!plano.ok) {
           return (
@@ -91,60 +90,84 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
           );
         }
         return (
-          <div className="resumo-topo">
-            <div className="cards quadrado" aria-label="Resumo financeiro">
-              <Card rotulo="Orçamento do mês" valor={reais(plano.orcamento)} />
-              {casa}
-              <Card destaque alerta={estourou} rotulo={estourou ? "Semana estourada" : "Disponível na semana atual"}
-                valor={semanaAtual ? reais(semanaAtual.saldo) : "--"}
-                nota={!semanaAtual ? "Semana atual fora deste mês"
-                  : (estourou ? `Passou ${reais(-semanaAtual.saldo)} do limite e sai das próximas semanas. ` : "") +
-                    `${dataBR(semanaAtual.inicio)} a ${dataBR(semanaAtual.fim)}`} />
-              {fatura}
-              <div className="largo">{proximas}</div>
+          <>
+            {semanaAtual && <SemanaHero semana={semanaAtual} />}
+            <div className="resumo-topo">
+              <div className="cards quadrado compacto" aria-label="Resumo do mês">
+                <Card rotulo="Orçamento do mês" valor={reais(plano.orcamento)} />
+                {casa}
+                {fatura}
+                {proximas}
+              </div>
+              <Calculadora composicao={plano.composicao} orcamento={plano.orcamento} semanas={plano.semanas.length} />
             </div>
-            <Calculadora composicao={plano.composicao} orcamento={plano.orcamento} semanas={plano.semanas.length} />
-          </div>
+          </>
         );
       })()}
 
       {plano.ok && (
-        <>
-          <section className="panel">
-            <h2>Quanto posso gastar?</h2>
-            <div className="table-wrap">
-              <table aria-label="Planejamento semanal">
-                <thead>
-                  <tr>
-                    <th>Segunda a domingo</th>
-                    <th className="amount">Cota da semana</th>
-                    <th className="amount">Saldo anterior</th>
-                    <th className="amount">Ajustes</th>
-                    <th className="amount">Saldo da semana</th>
+        // Com a semana atual no topo, a tabela fica recolhida; em outro mês, aberta.
+        <details className="panel semanas" open={!semanaAtual}>
+          <summary><h2>{semanaAtual ? "Ver todas as semanas do mês" : "Quanto posso gastar?"}</h2></summary>
+          <div className="table-wrap">
+            <table aria-label="Planejamento semanal">
+              <thead>
+                <tr>
+                  <th>Segunda a domingo</th>
+                  <th className="amount">Cota da semana</th>
+                  <th className="amount">Sobra anterior</th>
+                  <th className="amount">Gastos e ajustes</th>
+                  <th className="amount">Disponível</th>
+                </tr>
+              </thead>
+              <tbody>
+                {plano.semanas.map((s) => (
+                  <tr key={s.inicio} className={s.atual ? "current-week" : undefined}>
+                    <td className="week-label">
+                      {dataBR(s.inicio)} a {dataBR(s.fim)}
+                      {s.atual && <small>Semana atual</small>}
+                    </td>
+                    <Valor c={s.cota} />
+                    <Valor c={s.saldoAnterior} />
+                    <Efeito c={-s.ajuste} />
+                    <Valor c={s.saldo} />
                   </tr>
-                </thead>
-                <tbody>
-                  {plano.semanas.map((s) => (
-                    <tr key={s.inicio} className={s.atual ? "current-week" : undefined}>
-                      <td className="week-label">
-                        {dataBR(s.inicio)} a {dataBR(s.fim)}
-                        {s.atual && <small>Semana atual</small>}
-                      </td>
-                      <Valor c={s.cota} />
-                      <Valor c={s.saldoAnterior} />
-                      <Valor c={s.ajuste} />
-                      <Valor c={s.saldo} />
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        </>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="calc-rodape">
+            <em>Gastos e ajustes</em>: com sinal de menos, saiu da semana (gastos no cartão, aumento da fatura ou das
+            despesas da casa); com sinal de mais, voltou para a semana (metade de compra dividida, fatura que baixou).
+          </p>
+        </details>
       )}
 
       <GastosCartao gastos={gastos} />
     </>
+  );
+}
+
+type Semana = { inicio: string; fim: string; cota: number; saldoAnterior: number; ajuste: number; saldo: number };
+
+// O número que a Nathalia procura primeiro: quanto ainda pode gastar nesta semana, e de onde ele vem.
+function SemanaHero({ semana }: { semana: Semana }) {
+  const estourou = semana.saldo < 0;
+  const efeito = -semana.ajuste;
+  return (
+    <section className={estourou ? "semana-hero alerta" : "semana-hero"} aria-label="Semana atual">
+      <span>{estourou ? "Semana estourada" : "Disponível na semana atual"}</span>
+      <strong>{reais(semana.saldo)}</strong>
+      <small>
+        {dataBR(semana.inicio)} a {dataBR(semana.fim)}
+        {estourou && ` · passou ${reais(-semana.saldo)} do limite e sai das próximas semanas`}
+      </small>
+      <dl>
+        <div><dt>Cota da semana</dt><dd>{reais(semana.cota)}</dd></div>
+        <div><dt>Sobra anterior</dt><dd>{semana.saldoAnterior < 0 ? "−" : "+"} {reais(Math.abs(semana.saldoAnterior))}</dd></div>
+        <div><dt>Gastos e ajustes</dt><dd>{efeito < 0 ? "−" : "+"} {reais(Math.abs(efeito))}</dd></div>
+      </dl>
+    </section>
   );
 }
 
@@ -181,13 +204,19 @@ function Calculadora({ composicao, orcamento, semanas }: {
         <div className="calc-nota">
           <strong>Mudou durante o mês</strong>
           Casa + compras {diferenca > 0 ? "subiu" : "caiu"} para {reais(composicao.casaAtual)} ({diferenca > 0 ? "+" : "−"}
-          {reais(Math.abs(diferenca))}). O orçamento não muda: a diferença entra na coluna <em>Ajustes</em>, repartida da
+          {reais(Math.abs(diferenca))}). O orçamento não muda: a diferença entra em <em>Gastos e ajustes</em>, repartida da
           semana da mudança em diante. A metade das compras divididas no cartão dela volta inteira na semana em que entrou.
         </div>
       )}
-      <p className="calc-rodape">Gastos da semana e mudanças na fatura também entram em <em>Ajustes</em>.</p>
+      <p className="calc-rodape">Gastos da semana e mudanças na fatura também entram em <em>Gastos e ajustes</em>.</p>
     </section>
   );
+}
+
+// Efeito na semana: negativo = saiu (vermelho), positivo = voltou (verde), com o sinal escrito.
+function Efeito({ c }: { c: number }) {
+  if (c === 0) return <td className="amount">{reais(0)}</td>;
+  return <td className={c < 0 ? "amount negative" : "amount positive"}>{c < 0 ? "−" : "+"} {reais(Math.abs(c))}</td>;
 }
 
 function Valor({ c }: { c: number }) {
