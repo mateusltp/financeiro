@@ -2,14 +2,13 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, somarMeses } from "@/lib/datas";
 import { reais } from "@/lib/dinheiro";
-import { secoesGastosCasal, type ItemGastos } from "@/lib/casa/gastos-casal";
 import { SeletorMesCasa } from "./seletor-mes";
 import { Barras } from "../barras";
 
-type Visao = "consolidado" | "casal" | "casa";
+// "Gastos do casal" saiu daqui em 2026-12-15: fica na guia Nathalia.
+type Visao = "consolidado" | "casa";
 const VISOES: { chave: Visao; nome: string }[] = [
   { chave: "consolidado", nome: "Consolidado" },
-  { chave: "casal", nome: "Gastos do casal" },
   { chave: "casa", nome: "Despesas da casa" },
 ];
 
@@ -22,15 +21,11 @@ export async function PainelCasa({ searchParams }: { searchParams: Promise<Recor
   const params = await searchParams;
   const supabase = await createClient();
   const visao: Visao = VISOES.some((v) => v.chave === params.visao) ? (params.visao as Visao) : "consolidado";
-  const [casaQ, gastosQ] = await Promise.all([
-    supabase.from("casa_mes").select("mes").order("mes", { ascending: false }),
-    supabase.from("gastos_casal_mes").select("mes").order("mes", { ascending: false }),
-  ]);
-  const erroMeses = casaQ.error ?? gastosQ.error;
+  const casaQ = await supabase.from("casa_mes").select("mes").order("mes", { ascending: false });
+  const erroMeses = casaQ.error;
   if (erroMeses) return <Erro texto={erroMeses.message} />;
   const mesesCasa = (casaQ.data ?? []).map((m) => m.mes as string);
-  // Os gastos do casal vêm das abas Gastos AAAA, que podem ir além dos meses da aba Casa.
-  const meses = visao === "casal" ? (gastosQ.data ?? []).map((m) => m.mes as string) : mesesCasa;
+  const meses = mesesCasa;
   if (!meses.length) return <p className="notice">Nenhum mês cadastrado ainda.</p>;
 
   // Abre no mês seguinte ao vigente: as compras de agora caem nas contas do mês que vem.
@@ -54,7 +49,6 @@ export async function PainelCasa({ searchParams }: { searchParams: Promise<Recor
         ))}
       </div>
       {visao === "consolidado" && <Consolidado mes={mes} />}
-      {visao === "casal" && <GastosCasal mes={mes} />}
       {visao === "casa" && <DespesasCasa mes={mes} meses={mesesCasa} />}
     </>
   );
@@ -114,52 +108,6 @@ async function Consolidado({ mes }: { mes: string }) {
         </>
       )}
     </div>
-  );
-}
-
-// ===== Gastos do casal =====
-async function GastosCasal({ mes }: { mes: string }) {
-  const supabase = await createClient();
-  const [mesQ, itensQ] = await Promise.all([
-    supabase.from("gastos_casal_mes").select("aba, formato, total_planilha").eq("mes", mes).maybeSingle(),
-    supabase.from("gastos_casal_item").select("secao, ordem, descricao, valor").eq("mes", mes),
-  ]);
-  const erro = mesQ.error ?? itensQ.error;
-  if (erro) return <Erro texto={erro.message} />;
-  if (!mesQ.data) return <div className="panel"><p className="muted">Sem gastos do casal em {mesLongo(mes)}.</p></div>;
-
-  const { secoes, total } = secoesGastosCasal(mesQ.data.formato as "secoes" | "antigo", (itensQ.data ?? []) as ItemGastos[]);
-  const difere = mesQ.data.total_planilha !== null && Math.abs(total - mesQ.data.total_planilha) > 2;
-  return (
-    <>
-      <div className="cards">
-        <Card destaque rotulo="Total gastos do casal" valor={reais(total)} nota="Compras ÷ 2 + cartão do Mateus − metade do cartão da Nathalia" />
-      </div>
-      {difere && <p className="notice">A soma dos subtotais difere do total da planilha ({reais(mesQ.data.total_planilha)}).</p>}
-      <p className="muted">Gastos do casal de {mesLongo(mes)}. Clique numa modalidade para ver os lançamentos.</p>
-      {secoes.map((s, i) => (
-        <details className="panel secao" key={s.chave}>
-          <summary>
-            <span className="secao-titulo">{s.titulo}</span>
-            <strong className={s.subtotal < 0 ? "negative" : undefined}>{reais(s.subtotal)}</strong>
-          </summary>
-          {s.nota && <span className="muted">{s.nota}</span>}
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr><th>Item</th><th className="amount">Valor lançado</th><th className="amount">{i === 2 ? "Descontado" : "Nathalia paga"}</th></tr>
-              </thead>
-              <tbody>
-                {s.itens.length ? s.itens.map((it, k) => (
-                  <tr key={k}><td>{it.nome}</td><td className="amount">{reais(it.valor)}</td><Valor c={it.parte} /></tr>
-                )) : <tr><td>Sem lançamentos neste mês</td><td className="amount">-</td><td className="amount">-</td></tr>}
-                <tr className="total"><td>Subtotal</td><td className="amount">{reais(s.bruto)}</td><Valor c={s.subtotal} /></tr>
-              </tbody>
-            </table>
-          </div>
-        </details>
-      ))}
-    </>
   );
 }
 
@@ -236,10 +184,6 @@ function Card({ rotulo, valor, nota, destaque }: { rotulo: string; valor: string
       {nota && <small>{nota}</small>}
     </div>
   );
-}
-
-function Valor({ c }: { c: number }) {
-  return <td className={c < 0 ? "amount negative" : "amount"}>{reais(c)}</td>;
 }
 
 function Erro({ texto }: { texto: string }) {

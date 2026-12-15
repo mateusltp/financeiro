@@ -7,6 +7,7 @@ import { despesasDaPlanilha } from "@/lib/nathalia/despesas";
 import { SeletorMes } from "./seletor-mes";
 import { AtualizarFatura } from "./atualizar-fatura";
 import { GastosCartao, type Gasto, type GastoCasal } from "./gastos-cartao";
+import { GastosCasal } from "./gastos-casal";
 
 const dataBR = (d: string) => d.split("-").reverse().join("/");
 
@@ -16,6 +17,14 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   const hoje = hojeSP();
   const pedido = typeof params.mes === "string" ? params.mes : "";
   const mes = MES_RE.test(pedido) ? pedido : hoje.slice(0, 7);
+  if (params.visao === "casal") {
+    return (
+      <>
+        <SeletorMes mes={mes} visao="casal" />
+        <GastosCasal mes={somarMeses(mes, 1)} mesNathalia={mes} />
+      </>
+    );
+  }
 
   const supabase = await createClient();
   const mesContas = somarMeses(mes, 1);
