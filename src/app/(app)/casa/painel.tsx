@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { hojeSP, somarMeses } from "@/lib/datas";
+import { hojeSP, mesCurto, mesLongo, somarMeses } from "@/lib/datas";
 import { reais } from "@/lib/dinheiro";
 import { SeletorMesCasa } from "./seletor-mes";
 import { Barras } from "../barras";
+import { Card, Erro } from "../ui";
 
 // "Gastos do casal" saiu daqui em 2026-12-15: fica na guia Nathalia.
 type Visao = "consolidado" | "casa";
@@ -12,10 +13,6 @@ const VISOES: { chave: Visao; nome: string }[] = [
   { chave: "casa", nome: "Despesas da casa" },
 ];
 
-export const mesLongo = (mes: string) =>
-  new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
-const mesCurto = (mes: string) =>
-  new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" });
 
 export async function PainelCasa({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
@@ -116,12 +113,8 @@ async function DespesasCasa({ mes, meses }: { mes: string; meses: string[] }) {
   const supabase = await createClient();
   const recentes = meses.filter((m) => m <= mes).slice(0, 6);
   const anterior = somarMeses(mes, -1);
-  const [despQ, mercadoQ] = await Promise.all([
-    supabase.from("casa_despesa").select("mes, ordem, descricao, valor").in("mes", [...new Set([...recentes, anterior])]),
-    supabase.from("casa_mercado").select("ordem, data, valor, local").eq("mes", mes).order("ordem"),
-  ]);
-  const erro = despQ.error ?? mercadoQ.error;
-  if (erro) return <Erro texto={erro.message} />;
+  const despQ = await supabase.from("casa_despesa").select("mes, ordem, descricao, valor").in("mes", [...new Set([...recentes, anterior])]);
+  if (despQ.error) return <Erro texto={despQ.error.message} />;
   const todas = despQ.data ?? [];
   const doMes = todas.filter((d) => d.mes === mes).sort((a, b) => b.valor - a.valor);
   const total = doMes.reduce((t, d) => t + d.valor, 0);
@@ -130,12 +123,11 @@ async function DespesasCasa({ mes, meses }: { mes: string; meses: string[] }) {
   const evolucao = [...recentes].reverse().map((m) => ({
     rotulo: mesCurto(m), valor: todas.filter((d) => d.mes === m).reduce((t, d) => t + d.valor, 0),
   }));
-  const mercado = mercadoQ.data ?? [];
 
   return (
     <>
       <div className="cards">
-        <Card destaque rotulo="Total da casa no mês" valor={reais(total)} nota="Soma das despesas da coluna B" />
+        <Card destaque rotulo="Total da casa no mês" valor={reais(total)} nota="Soma das despesas do mês" />
         <Card rotulo="Despesas informadas" valor={String(doMes.length)} nota="Itens com valor" />
         <Card rotulo="Maior despesa" valor={doMes.length ? reais(doMes[0].valor) : "--"} nota={doMes[0]?.descricao ?? "Sem despesas"} />
         <Card rotulo="Variação no mês" valor={variacao === null ? "--" : variacao.toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%"} nota="Comparação com o mês anterior" />
@@ -144,48 +136,7 @@ async function DespesasCasa({ mes, meses }: { mes: string; meses: string[] }) {
         <section className="panel"><h2>Distribuição dos gastos</h2><Barras itens={doMes.map((d) => ({ rotulo: d.descricao, valor: d.valor }))} /></section>
         <section className="panel"><h2>Evolução da casa</h2><Barras itens={evolucao} /></section>
       </div>
-{/*       <section className="panel">
-        <h2>Detalhamento de {mesLongo(mes)}</h2>
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>Despesa</th><th className="amount">Valor</th></tr></thead>
-            <tbody>
-              {doMes.map((d) => <tr key={d.ordem}><td>{d.descricao}</td><td className="amount">{reais(d.valor)}</td></tr>)}
-              {!doMes.length && <tr><td colSpan={2} className="muted">Nenhuma despesa preenchida neste mês.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </section> */}
-{/*       {mercado.length > 0 && (
-        <section className="panel">
-          <h2>Compras de mercado</h2>
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>Data</th><th>Onde</th><th className="amount">Valor</th></tr></thead>
-              <tbody>
-                {mercado.map((m) => (
-                  <tr key={m.ordem}><td>{m.data ? m.data.split("-").reverse().join("/") : "-"}</td><td>{m.local ?? "-"}</td><td className="amount">{reais(m.valor)}</td></tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )} */}
     </>
   );
 }
 
-// ===== Componentes =====
-function Card({ rotulo, valor, nota, destaque }: { rotulo: string; valor: string; nota?: string; destaque?: boolean }) {
-  return (
-    <div className={destaque ? "card featured" : "card"}>
-      <span>{rotulo}</span>
-      <strong>{valor}</strong>
-      {nota && <small>{nota}</small>}
-    </div>
-  );
-}
-
-function Erro({ texto }: { texto: string }) {
-  return <p className="notice" data-error="true" role="alert">Não foi possível carregar os dados: {texto}</p>;
-}

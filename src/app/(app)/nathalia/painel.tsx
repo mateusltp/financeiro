@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { hojeSP, mesCurto, MES_RE, somarMeses } from "@/lib/datas";
+import { MES_RE, dataBR, hojeSP, mesCurto, somarMeses } from "@/lib/datas";
 import { reais } from "@/lib/dinheiro";
 import { parcelasProximoMes, planoSemanal } from "@/lib/nathalia/plano";
 import { despesasDaPlanilha } from "@/lib/nathalia/despesas";
@@ -8,8 +8,8 @@ import { SeletorMes } from "./seletor-mes";
 import { AtualizarFatura } from "./atualizar-fatura";
 import { GastosCartao, type Gasto, type GastoCasal } from "./gastos-cartao";
 import { GastosCasal } from "./gastos-casal";
+import { Card } from "../ui";
 
-const dataBR = (d: string) => d.split("-").reverse().join("/");
 
 export async function Painel({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
@@ -58,7 +58,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     ? `Casa ${reais(despesas.casa)} + compras ${reais(despesas.compras)}` +
       (despesas.extras ? ` + extras ${reais(despesas.extras)}` : "") +
       ` (contas de ${mesCurto(despesas.mesPlanilha)})`
-    : "Valor digitado no Supabase (mês sem contas da casa)";
+    : "Valor do resumo do mês (este mês ainda não tem contas da casa)";
   const gastos = (gastosQ.data ?? []) as Gasto[];
   // Na lista do mês: do chat, os lançados neste mês no cartão do Mateus (os do cartão dela já estão em gastos);
   // do print, os que começaram nestas contas.
@@ -90,16 +90,12 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
         </p>
       )}
 
-      {/* Salário e guardado saíram da tela por enquanto; para voltar, descomente e troque "three" por "five".
-        <Card rotulo="Salário" valor={reais(resumo.salario)} />
-        <Card rotulo="Quanto está sendo guardado" valor={reais(resumo.guardado)} />
-      */}
       {(() => {
         const fatura = (
           <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)}
             acao={mes === hoje.slice(0, 7) ? <AtualizarFatura mes={mes} /> : undefined} />
         );
-        const casa = <Card rotulo="Casa + compras conjuntas" valor={reais(resumo.despesas_casa)} />;
+        const casa = <Card rotulo="Casa + compras conjuntas" valor={reais(resumo.despesas_casa)} nota={notaDespesas} />;
         const proximas = <Card rotulo="Parcelas do próximo mês" valor={reais(parcelas)} nota={notaParcelas} />;
         if (!plano.ok) {
           return (
@@ -191,18 +187,6 @@ function SemanaHero({ semana }: { semana: Semana }) {
   );
 }
 
-function Card({ rotulo, valor, nota, destaque, alerta, acao }: {
-  rotulo: string; valor: string; nota?: string; destaque?: boolean; alerta?: boolean; acao?: React.ReactNode;
-}) {
-  return (
-    <div className={["card", destaque && "featured", alerta && "alerta"].filter(Boolean).join(" ")}>
-      <span>{rotulo}</span>
-      {acao}
-      <strong>{valor}</strong>
-      {nota && <small>{nota}</small>}
-    </div>
-  );
-}
 
 // A conta do orçamento do mês, linha a linha, como numa calculadora.
 function Calculadora({ composicao, orcamento, semanas }: {

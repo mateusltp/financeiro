@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Painel } from "./painel";
+
+export const metadata: Metadata = { title: "Nathalia" };
 
 export default function NathaliaPage({ searchParams }: PageProps<"/nathalia">) {
   return (

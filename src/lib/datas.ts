@@ -50,3 +50,11 @@ export function somarMeses(mes: string, n: number): string {
 export function mesCurto(mes: string): string {
   return new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" });
 }
+
+// "dezembro de 2026"
+export function mesLongo(mes: string): string {
+  return new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+// "2026-12-15" -> "15/12/2026"
+export const dataBR = (d: string) => d.split("-").reverse().join("/");

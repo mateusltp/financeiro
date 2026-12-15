@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { Backup } from "./backup";
+
+export const metadata: Metadata = { title: "Configurações" };
 
 export default function ConfiguracoesPage() {
   return (

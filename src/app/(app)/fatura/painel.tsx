@@ -2,6 +2,7 @@ import { createClient } from "@/lib/supabase/server";
 import type { ItemFatura, TipoItem } from "@/lib/fatura/ler-fatura";
 import { ImportarFatura } from "./importar";
 import { Lancamentos } from "./lancamentos";
+import { Erro } from "../ui";
 
 export async function PainelFatura({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
@@ -39,6 +40,3 @@ export async function PainelFatura({ searchParams }: { searchParams: Promise<Rec
   );
 }
 
-function Erro({ texto }: { texto: string }) {
-  return <p className="notice" data-error="true" role="alert">Não foi possível carregar os dados: {texto}</p>;
-}

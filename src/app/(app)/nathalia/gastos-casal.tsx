@@ -1,17 +1,16 @@
 import { createClient } from "@/lib/supabase/server";
 import { reais } from "@/lib/dinheiro";
 import { secoesGastosCasal, type ItemGastos } from "@/lib/casa/gastos-casal";
-import { somarMeses } from "@/lib/datas";
+import { mesLongo, somarMeses } from "@/lib/datas";
+import { Card, Erro } from "../ui";
 
-const mesLongo = (mes: string) =>
-  new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
 
 // Gastos do casal das contas de um mês (o mês M da Nathalia usa as contas de M+1: o que ela paga no Pix).
 // Veio da guia Casa em 2026-12-15.
 export async function GastosCasal({ mes, mesNathalia }: { mes: string; mesNathalia: string }) {
   const supabase = await createClient();
   const [mesQ, itensQ, todosQ] = await Promise.all([
-    supabase.from("gastos_casal_mes").select("aba, formato, total_planilha").eq("mes", mes).maybeSingle(),
+    supabase.from("gastos_casal_mes").select("formato").eq("mes", mes).maybeSingle(),
     supabase.from("gastos_casal_item").select("secao, ordem, descricao, valor").eq("mes", mes),
     supabase.from("gastos_casal_item").select("mes, descricao, valor"),
   ]);
@@ -21,13 +20,11 @@ export async function GastosCasal({ mes, mesNathalia }: { mes: string; mesNathal
 
   const { secoes, total } = secoesGastosCasal(mesQ.data.formato as "secoes" | "antigo", (itensQ.data ?? []) as ItemGastos[]);
   const serie = parcelaPelaSerie(mes, todosQ.data ?? []);
-  const difere = mesQ.data.total_planilha !== null && Math.abs(total - mesQ.data.total_planilha) > 2;
   return (
     <>
       <div className="cards">
         <Card destaque rotulo="Total gastos do casal" valor={reais(total)} nota="Compras ÷ 2 + cartão do Mateus − metade do cartão da Nathalia" />
       </div>
-      {difere && <p className="notice">A soma dos subtotais difere do total da planilha ({reais(mesQ.data.total_planilha)}).</p>}
       <p className="muted">Compras de {mesLongo(mesNathalia)}, que entram nas contas de {mesLongo(mes)}. Toque numa modalidade para ver os lançamentos.</p>
       {secoes.map((s, i) => (
         <details className="panel secao" key={s.chave}>
@@ -55,15 +52,6 @@ export async function GastosCasal({ mes, mesNathalia }: { mes: string; mesNathal
   );
 }
 
-function Card({ rotulo, valor, nota, destaque }: { rotulo: string; valor: string; nota?: string; destaque?: boolean }) {
-  return (
-    <div className={destaque ? "card featured" : "card"}>
-      <span>{rotulo}</span>
-      <strong>{valor}</strong>
-      {nota && <small>{nota}</small>}
-    </div>
-  );
-}
 
 // Parcela no fim da descrição: "Tênis (2/3)" (chat e print) ou "Iphone 3/10". Vira a barrinha, como na lista do cartão.
 const PARCELA = /\s*\(?(\d{1,2})\/(\d{1,2})\)?\s*$/;
@@ -113,6 +101,3 @@ function Valor({ c }: { c: number }) {
   return <td className={c < 0 ? "amount negative" : "amount"}>{reais(c)}</td>;
 }
 
-function Erro({ texto }: { texto: string }) {
-  return <p className="notice" data-error="true" role="alert">Não foi possível carregar os dados: {texto}</p>;
-}

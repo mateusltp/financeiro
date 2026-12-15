@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PainelFatura } from "./painel";
+
+export const metadata: Metadata = { title: "Fatura" };
 
 export default function FaturaPage({ searchParams }: PageProps<"/fatura">) {
   return (

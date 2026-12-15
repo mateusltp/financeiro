@@ -1,7 +1,10 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { hojeSP, somarMeses } from "@/lib/datas";
+import { hojeSP, mesLongo, somarMeses } from "@/lib/datas";
 import { EditorContas, type DadosMes } from "./editor";
+
+export const metadata: Metadata = { title: "Contas" };
 
 export default function ContasPage({ searchParams }: PageProps<"/contas">) {
   return (
@@ -10,8 +13,8 @@ export default function ContasPage({ searchParams }: PageProps<"/contas">) {
         <div className="eyebrow">Mateus e Nathalia</div>
         <h1>Contas da casa</h1>
         <p className="muted">
-          Renda, despesas, mercado, extras e gastos do casal de cada mês. O que a planilha calculava
-          (parte de cada um, Gastos, Pix) o app calcula ao salvar.
+          Renda, despesas, mercado, extras e gastos do casal de cada mês. A parte de cada um, os gastos do casal
+          e o Pix são calculados ao salvar.
         </p>
       </header>
       <Suspense fallback={<p className="muted">Carregando as contas...</p>}>
@@ -21,8 +24,6 @@ export default function ContasPage({ searchParams }: PageProps<"/contas">) {
   );
 }
 
-const nomeMes = (mes: string) =>
-  new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
 
 async function Contas({ searchParams }: { searchParams: PageProps<"/contas">["searchParams"] }) {
   const params = await searchParams;
@@ -48,7 +49,7 @@ async function Contas({ searchParams }: { searchParams: PageProps<"/contas">["se
 
   const dados = await carregarMes(supabase, mes, mesesCasa);
   if ("erro" in dados) return <p className="notice" data-error="true">{dados.erro}</p>;
-  const opcoes = meses.map((m) => ({ valor: m, nome: nomeMes(m) + (mesesCasa.includes(m) ? "" : " (novo)") }));
+  const opcoes = meses.map((m) => ({ valor: m, nome: mesLongo(m) + (mesesCasa.includes(m) ? "" : " (novo)") }));
   return <EditorContas key={`${mes}|${dados.versao}`} dados={dados} meses={opcoes} />;
 }
 

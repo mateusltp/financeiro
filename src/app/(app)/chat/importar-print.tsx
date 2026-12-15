@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { reais } from "@/lib/dinheiro";
 import type { CompraLida, RespostaPrint } from "@/app/api/print/route";
 import { importarPrint, type CompraParaImportar } from "./print-acoes";
+import { mesLongo } from "@/lib/datas";
 
 type Destino = CompraParaImportar["destino"];
 type Linha = CompraLida & { k: number; destino: Destino };
@@ -22,8 +23,6 @@ const DESTINOS: Record<"mateus" | "nathalia", { valor: Destino; nome: string }[]
 const NOME_DESTINO: Record<string, string> = {
   ignorar: "ignorada", compras: "dividida", cartao_mateus: "100% Nathalia", cartao_nathalia: "dividida",
 };
-const nomeMes = (mes: string) =>
-  new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
 const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
 // Reduz o print para caber no envio (e gastar menos do Gemini): até 1000 px de largura, JPEG.
@@ -135,7 +134,7 @@ export function ImportarPrint({ mes, meses }: { mes: string; meses: { valor: str
               Entra nas contas de
               <select value={mesDestino} onChange={(e) => setMesDestino(e.target.value)}>
                 {[...new Set([mesDestino, ...meses.map((m) => m.valor)])].sort().reverse()
-                  .map((m) => <option key={m} value={m}>{meses.find((x) => x.valor === m)?.nome ?? nomeMes(m)}</option>)}
+                  .map((m) => <option key={m} value={m}>{meses.find((x) => x.valor === m)?.nome ?? mesLongo(m)}</option>)}
               </select>
             </label>
             <p className="muted">
@@ -170,7 +169,7 @@ export function ImportarPrint({ mes, meses }: { mes: string; meses: { valor: str
                     <td>{l.parcelas > 1 ? `${l.parcela} de ${l.parcelas}` : "à vista"}</td>
                     <td>
                       {l.conhecida ? (
-                        <small className="selo">já vista: {NOME_DESTINO[l.conhecida.destino]} ({nomeMes(l.conhecida.mes)})</small>
+                        <small className="selo">já vista: {NOME_DESTINO[l.conhecida.destino]} ({mesLongo(l.conhecida.mes)})</small>
                       ) : (
                         <select value={l.destino} aria-label="Destino" onChange={(e) => mudar(l.k, { destino: e.target.value as Destino })}>
                           {DESTINOS[cartao].map((d) => <option key={d.valor} value={d.valor}>{d.nome}</option>)}

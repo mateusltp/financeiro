@@ -5,12 +5,12 @@ import { useRouter } from "next/navigation";
 import { reais } from "@/lib/dinheiro";
 import type { ItemFatura } from "@/lib/fatura/ler-fatura";
 import { Barras } from "../barras";
+import { dataBR } from "@/lib/datas";
 
 type Fatura = { mes: string; vencimento: string; total: number };
 
 const mesCurto = (mes: string) =>
   new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "short", year: "numeric", timeZone: "UTC" });
-const dataBR = (d: string) => d.split("-").reverse().join("/");
 const semAcento = (t: string) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const soma = (l: ItemFatura[]) => l.reduce((t, i) => t + i.valor, 0);
 const unicos = (l: string[]) => Array.from(new Set(l)).sort();
@@ -167,7 +167,7 @@ function ParcelasPendentes({ itens }: { itens: ItemFatura[] }) {
                 <tr key={k}>
                   <td>{i.descricao}</td>
                   <td>
-                    <div className="parcela-progresso" title={`${Math.round(i.fracao * 100)}% pago`}>
+                    <div className="progress" title={`${Math.round(i.fracao * 100)}% pago`}>
                       <div style={{ width: `${Math.min(100, i.fracao * 100)}%` }} />
                       <span>{i.parcela}</span>
                     </div>

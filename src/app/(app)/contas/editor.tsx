@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { lerConta, paraEditar, reais } from "@/lib/dinheiro";
 import { secoesGastosCasal, type ItemGastos } from "@/lib/casa/gastos-casal";
-import { hojeSP } from "@/lib/datas";
+import { hojeSP, mesLongo } from "@/lib/datas";
 import { salvarContas } from "./acoes";
 
 export type DadosMes = {
@@ -39,8 +39,6 @@ const SECOES: Record<"secoes" | "antigo", { chave: string; titulo: string; nota:
   ],
 };
 
-const nomeMes = (mes: string) =>
-  new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", year: "numeric", timeZone: "UTC" });
 // Chave das linhas na tela (não vai para o banco).
 let ultimaChave = 0;
 const k = () => ++ultimaChave;
@@ -137,11 +135,11 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
         </div>
       </div>
       <p className="muted">
-        As contas de {nomeMes(dados.mes)} (mercado e compras do mês anterior) entram no orçamento da Nathalia de {nomeMes(anterior(dados.mes))}.
+        As contas de {mesLongo(dados.mes)} (mercado e compras do mês anterior) entram no orçamento da Nathalia de {mesLongo(anterior(dados.mes))}.
       </p>
       {!dados.existe && (
         <p className="notice">
-          Mês novo. {dados.copiadoDe ? `Comecei com a renda, as despesas e os extras de ${nomeMes(dados.copiadoDe)}; confira os valores.` : ""} Ele
+          Mês novo. {dados.copiadoDe ? `Comecei com a renda, as despesas e os extras de ${mesLongo(dados.copiadoDe)}; confira os valores.` : ""} Ele
           só passa a existir quando você salvar.
         </p>
       )}
@@ -265,7 +263,7 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
           <table className="editavel">
             <tbody>
               <tr><td>Casa <small>parte dela nas despesas</small></td><td className="amount">{reais(parteN)}</td><td /></tr>
-              <tr><td>Cartão <small>fatura atual de {nomeMes(anterior(dados.mes))}</small></td><td className="amount">{reais(dados.fatura)}</td><td /></tr>
+              <tr><td>Cartão <small>fatura atual de {mesLongo(anterior(dados.mes))}</small></td><td className="amount">{reais(dados.fatura)}</td><td /></tr>
               <tr><td>Gastos {dados.mes.slice(0, 4)} <small>gastos do casal</small></td><td className="amount">{reais(gastos.length ? casal.total : 0)}</td><td /></tr>
               {extras.map((e) => (
                 <tr key={e.k}>
