@@ -42,10 +42,10 @@ function comoFica(g: Gasto): string {
     return `${quanto} entra na fatura atual. A metade do Mateus volta, então saem ${reais(p - metadeDe(p))} da semana.`;
   }
   if (g.categoria === "compras") {
-    return `Sua metade (${reais(metadeDe(p))}${cada}) entra nas despesas de casa + compras, repartida nas semanas que faltam. ` +
+    return `Sua metade (${reais(metadeDe(p))}${cada}) entra nas despesas de casa + compras e sai da semana. ` +
       `A fatura atual não muda.`;
   }
-  return `${reais(p)}${cada} entra nas despesas de casa + compras, repartido nas semanas que faltam. A fatura atual não muda.`;
+  return `${reais(p)}${cada} entra nas despesas de casa + compras e sai da semana. A fatura atual não muda.`;
 }
 
 const textoSaldo = (r: { saldo: number } | null) => !r ? ""

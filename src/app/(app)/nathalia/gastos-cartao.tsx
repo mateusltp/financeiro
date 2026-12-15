@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { reais } from "@/lib/dinheiro";
-import { excluirGastoCartao } from "./acoes";
+import { excluirGastoCartao, excluirGastoCasal } from "./acoes";
 
 export type Gasto = {
   id: string;
@@ -15,24 +15,32 @@ export type Gasto = {
   desconto: "semana" | "dividir";
 };
 
-// Gastos no cartão lançados no mês (hoje pelo chat da guia +), com Excluir.
+// Lançado no chat no cartão do Mateus (1ª parcela, nas contas do mês seguinte). Não entra na fatura dela.
+export type GastoMateus = { lancamento: string; data: string; descricao: string; valor: number; secao: "compras" | "cartao_mateus" };
+
+type Msg = { texto: string; erro?: boolean };
+
+// Gastos lançados no mês (hoje pelo chat da guia +), com Excluir: os do cartão dela e os dela no cartão do Mateus.
 // O formulário "Adicionar gasto no cartão" saiu em 2026-12-14: lançar é pelo chat.
-export function GastosCartao({ gastos }: { gastos: Gasto[] }) {
-  const [msg, setMsg] = useState<{ texto: string; erro?: boolean } | null>(null);
-  if (!gastos.length && !msg) return null;
+export function GastosCartao({ gastos, doMateus = [] }: { gastos: Gasto[]; doMateus?: GastoMateus[] }) {
+  const [msg, setMsg] = useState<Msg | null>(null);
+  if (!gastos.length && !doMateus.length && !msg) return null;
   return (
     <div className="panel">
       <h2>Gastos no cartão do mês</h2>
       {msg && <p className="notice" data-error={msg.erro ? "true" : undefined} role="status">{msg.texto}</p>}
-      {gastos.length > 0 && (
+      {(gastos.length > 0 || doMateus.length > 0) && (
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th>Data</th><th>Descrição</th><th>Parcela</th><th>Desconto</th><th className="amount">Nesta fatura</th><th></th></tr>
+              <tr><th>Data</th><th>Descrição</th><th>Parcela</th><th>Desconto</th><th className="amount">Valor</th><th></th></tr>
             </thead>
             <tbody>
               {gastos.map((g) => (
                 <LinhaGasto key={g.id} gasto={g} onMsg={setMsg} />
+              ))}
+              {doMateus.map((g) => (
+                <LinhaMateus key={g.lancamento} gasto={g} onMsg={setMsg} />
               ))}
             </tbody>
           </table>
@@ -42,7 +50,46 @@ export function GastosCartao({ gastos }: { gastos: Gasto[] }) {
   );
 }
 
-function LinhaGasto({ gasto, onMsg }: { gasto: Gasto; onMsg: (m: { texto: string; erro?: boolean }) => void }) {
+// Uma linha do cartão do Mateus: o valor é a parte dela (metade, ou tudo se for só dela); sai da semana em que lançou.
+function LinhaMateus({ gasto, onMsg }: { gasto: GastoMateus; onMsg: (m: Msg) => void }) {
+  const router = useRouter();
+  const [confirmar, setConfirmar] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const parcela = /\((\d+)\/(\d+)\)$/.exec(gasto.descricao);
+  const dividido = gasto.secao === "compras";
+  const parte = dividido ? Math.round(gasto.valor / 2) : gasto.valor;
+
+  async function excluir() {
+    if (!confirmar) return setConfirmar(true);
+    setOcupado(true);
+    const r = await excluirGastoCasal(gasto.lancamento).catch(() => ({ ok: false as const, mensagem: "Não consegui falar com o servidor." }));
+    setOcupado(false);
+    if (!r.ok) return onMsg({ texto: r.mensagem, erro: true });
+    onMsg({ texto: "Gasto excluído: saiu das contas e voltou para a semana." });
+    router.refresh();
+  }
+
+  return (
+    <tr>
+      <td>{gasto.data.split("-").reverse().join("/")}</td>
+      <td>
+        {gasto.descricao}{" "}
+        <span className="selo">cartão do Mateus · {dividido ? "dividido" : "só seu"}</span>
+      </td>
+      <td>{parcela ? `${parcela[1]}/${parcela[2]}` : "À vista"}</td>
+      <td>Na semana</td>
+      <td className="amount">
+        {reais(parte)}
+        {dividido && <small className="muted"> (metade de {reais(gasto.valor)})</small>}
+      </td>
+      <td>
+        <button type="button" onClick={excluir} disabled={ocupado}>{confirmar ? "Confirmar exclusão" : "Excluir"}</button>
+      </td>
+    </tr>
+  );
+}
+
+function LinhaGasto({ gasto, onMsg }: { gasto: Gasto; onMsg: (m: Msg) => void }) {
   const router = useRouter();
   const [confirmar, setConfirmar] = useState(false);
   const [ocupado, setOcupado] = useState(false);

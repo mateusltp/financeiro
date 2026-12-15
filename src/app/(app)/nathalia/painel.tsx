@@ -1,12 +1,12 @@
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { hojeSP, mesCurto, MES_RE } from "@/lib/datas";
+import { hojeSP, mesCurto, MES_RE, somarMeses } from "@/lib/datas";
 import { reais } from "@/lib/dinheiro";
 import { parcelasProximoMes, planoSemanal } from "@/lib/nathalia/plano";
 import { despesasDaPlanilha } from "@/lib/nathalia/despesas";
 import { SeletorMes } from "./seletor-mes";
 import { AtualizarFatura } from "./atualizar-fatura";
-import { GastosCartao, type Gasto } from "./gastos-cartao";
+import { GastosCartao, type Gasto, type GastoMateus } from "./gastos-cartao";
 
 const dataBR = (d: string) => d.split("-").reverse().join("/");
 
@@ -18,7 +18,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   const mes = MES_RE.test(pedido) ? pedido : hoje.slice(0, 7);
 
   const supabase = await createClient();
-  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas, histDespesasQ] = await Promise.all([
+  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas, histDespesasQ, doMateusQ] = await Promise.all([
     supabase.from("resumo_mes").select("salario, guardado, fatura_atual, despesas_casa").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_atual_historico").select("data, valor_novo, gasto, origem").eq("mes", mes).order("id"),
     supabase.from("gasto_cartao").select("id, data, descricao, total, parcelas, parcela, desconto").eq("mes", mes).order("criado_em"),
@@ -26,8 +26,12 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     supabase.from("fatura_item").select("tipo, titular, parcela, valor").eq("mes", mes),
     despesasDaPlanilha(supabase, mes),
     supabase.from("despesas_historico").select("data, valor, credito_cartao").eq("mes", mes).order("id"),
+    // Lançados no chat neste mês no cartão do Mateus: a 1ª parcela está nas contas do mês seguinte.
+    supabase.from("gastos_casal_item").select("lancamento, data, descricao, valor, secao")
+      .eq("mes", somarMeses(mes, 1)).eq("origem", "chat").in("secao", ["compras", "cartao_mateus"])
+      .gte("data", `${mes}-01`).lt("data", `${somarMeses(mes, 1)}-01`).order("data"),
   ]);
-  const erro = [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, histDespesasQ].find((q) => q.error)?.error;
+  const erro = [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, histDespesasQ, doMateusQ].find((q) => q.error)?.error;
   if (erro) {
     return (
       <>
@@ -143,7 +147,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
         </details>
       )}
 
-      <GastosCartao gastos={gastos} />
+      <GastosCartao gastos={gastos} doMateus={(doMateusQ.data ?? []) as GastoMateus[]} />
     </>
   );
 }
@@ -205,7 +209,8 @@ function Calculadora({ composicao, orcamento, semanas }: {
           <strong>Mudou durante o mês</strong>
           Casa + compras {diferenca > 0 ? "subiu" : "caiu"} para {reais(composicao.casaAtual)} ({diferenca > 0 ? "+" : "−"}
           {reais(Math.abs(diferenca))}). O orçamento não muda: a diferença entra em <em>Gastos e ajustes</em>, repartida da
-          semana da mudança em diante. A metade das compras divididas no cartão dela volta inteira na semana em que entrou.
+          semana da mudança em diante. A metade das compras divididas no cartão dela volta inteira na semana em que entrou,
+          e o que ela lança no chat no cartão do Mateus sai inteiro da semana do lançamento.
         </div>
       )}
       <p className="calc-rodape">Gastos da semana e mudanças na fatura também entram em <em>Gastos e ajustes</em>.</p>

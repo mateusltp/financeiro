@@ -12,7 +12,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { somarMeses } from "@/lib/datas";
 import { secoesGastosCasal, type ItemGastos } from "@/lib/casa/gastos-casal";
 
-// creditoCartao: metade das compras divididas no cartão da Nathalia (já descontada de "compras").
+// creditoCartao: a parte das despesas que muda a semana em que entra, inteira, em vez de se espalhar:
+//   + metade das compras divididas no cartão da Nathalia (volta para ela; já descontada de "compras");
+//   − o que ela lançou no chat no cartão do Mateus (metade se dividido, tudo se for só dela), que sai da semana.
+// Fica em despesas_historico.credito_cartao; o plano semanal aplica a diferença na semana do registro.
 export type DespesasCalculadas = {
   total: number; casa: number; compras: number; extras: number; creditoCartao: number; mesPlanilha: string;
 };
@@ -24,7 +27,7 @@ export async function despesasDaPlanilha(supabase: SupabaseClient, mes: string):
   const [casaQ, gastosMesQ, itensQ, extrasQ] = await Promise.all([
     supabase.from("casa_mes").select("parte_nathalia").eq("mes", mesPlanilha).maybeSingle(),
     supabase.from("gastos_casal_mes").select("formato").eq("mes", mesPlanilha).maybeSingle(),
-    supabase.from("gastos_casal_item").select("secao, ordem, descricao, valor").eq("mes", mesPlanilha),
+    supabase.from("gastos_casal_item").select("secao, ordem, descricao, valor, origem").eq("mes", mesPlanilha),
     supabase.from("casa_consolidado").select("rotulo, valor").eq("mes", mesPlanilha).eq("chave", "extra"),
   ]);
   if (casaQ.error || gastosMesQ.error || itensQ.error || extrasQ.error) return null;
@@ -34,7 +37,10 @@ export async function despesasDaPlanilha(supabase: SupabaseClient, mes: string):
     ? secoesGastosCasal(gastosMesQ.data.formato as "secoes" | "antigo", (itensQ.data ?? []) as ItemGastos[])
     : null;
   const compras = secoes?.total ?? 0;
-  const creditoCartao = -(secoes?.secoes.find((s) => s.chave === "cartaoNathalia")?.subtotal ?? 0);
+  const doChat = gastosMesQ.data?.formato === "secoes" ? (itensQ.data ?? []).filter((i) => i.origem === "chat") : [];
+  const chatCartaoMateus = doChat.reduce((t, i) =>
+    t + (i.secao === "compras" ? Math.round(Number(i.valor) / 2) : i.secao === "cartao_mateus" ? Number(i.valor) : 0), 0);
+  const creditoCartao = -(secoes?.secoes.find((s) => s.chave === "cartaoNathalia")?.subtotal ?? 0) - chatCartaoMateus;
   const extras = (extrasQ.data ?? [])
     .filter((l) => !LINHA_GASTOS.test(l.rotulo.trim()))
     .reduce((t, l) => t + Number(l.valor ?? 0), 0);

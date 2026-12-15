@@ -113,7 +113,8 @@ export function planoSemanal(
   regDespesas.forEach((r) => {
     if (r.data < segundas[0]) return;
     const semana = semanaDe(r.data);
-    // Crédito novo do cartão dela: volta todo nesta semana. Sem o crédito de um dos lados, conta tudo como "outras".
+    // Crédito novo do cartão dela volta todo nesta semana; gasto do chat no cartão do Mateus sai todo nesta semana
+    // (crédito negativo). Sem o crédito de um dos lados, conta tudo como "outras".
     const credito = r.credito_cartao != null && despesaAnterior.credito_cartao != null ? r.credito_cartao - despesaAnterior.credito_cartao : 0;
     const outras = r.valor - despesaAnterior.valor + credito; // despesas = outras − crédito
     if (outras) repartir(outras, semana);

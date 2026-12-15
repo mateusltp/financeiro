@@ -45,7 +45,7 @@ async function usuarioLiberado() {
 //   2. fatura atual, se for no cartão da Nathalia (a parcela sai inteira da semana atual), ligada ao
 //      lançamento do passo 1 (gasto_cartao.lancamento_casal): excluir da fatura tira também dos gastos do casal;
 //   3. registra a mudança das despesas: a metade do Mateus volta na semana atual (cartão da Nathalia),
-//      e as compras no cartão do Mateus entram nas semanas que faltam.
+//      e a parte dela nas compras no cartão do Mateus sai da semana atual (ver despesas.ts, creditoCartao).
 // Se o passo 2 falhar, o passo 1 é desfeito.
 export async function lancarGastoChat(g: GastoChat): Promise<{ ok: true; lancamento: Lancamento } | { ok: false; mensagem: string }> {
   try {
