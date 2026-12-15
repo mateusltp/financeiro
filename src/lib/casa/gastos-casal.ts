@@ -20,9 +20,10 @@ const metade = (c: number) => Math.round(Math.abs(c) / 2) * Math.sign(c);
 const soma = (itens: { valor: number }[]) => itens.reduce((t, i) => t + i.valor, 0);
 
 const TITULOS = {
-  compras: { titulo: "Compras divididas por 2", nota: "" },
-  cartaoMateus: { titulo: "Gastos da Nathalia no cartão do Mateus", nota: "" },
+  compras: { titulo: "Gastos no cartão do Mateus", nota: "" },
   cartaoNathalia: { titulo: "Gastos no cartão da Nathalia", nota: "" },
+  cartaoMateus: { titulo: "Gastos da Nathalia no cartão do Mateus", nota: "" }
+
 };
 
 export function secoesGastosCasal(formato: "secoes" | "antigo", itens: ItemGastos[]): { secoes: Secao[]; total: number } {
