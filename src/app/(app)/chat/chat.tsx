@@ -18,11 +18,10 @@ type Msg = {
 };
 type Gasto = { descricao: string; valor: number; parcelas: number; categoria: Categoria };
 
-// As 3 categorias dos gastos do casal, com o nome da seção na tela Contas.
+// As 2 categorias (só compras divididas), com o nome da seção na tela Contas.
 const NOMES: Record<Categoria, { botao: string; secao: string }> = {
   cartao_nathalia: { botao: "Cartão Nathalia, dividido", secao: "Gastos no cartão da Nathalia" },
   compras: { botao: "Cartão Mateus, dividido", secao: "Gastos no cartão do Mateus" },
-  cartao_mateus: { botao: "Só meu, cartão Mateus", secao: "Gastos da Nathalia no cartão do Mateus" },
 };
 
 // A primeira parcela leva o resto da divisão (mesma regra do banco, lancar_gasto_cartao).
@@ -41,11 +40,8 @@ function comoFica(g: Gasto): string {
   if (g.categoria === "cartao_nathalia") {
     return `${quanto} entra na fatura atual. A metade do Mateus volta, então saem ${reais(p - metadeDe(p))} da semana.`;
   }
-  if (g.categoria === "compras") {
-    return `Sua metade (${reais(metadeDe(p))}${cada}) entra nas despesas de casa + compras e sai da semana. ` +
-      `A fatura atual não muda.`;
-  }
-  return `${reais(p)}${cada} entra nas despesas de casa + compras e sai da semana. A fatura atual não muda.`;
+  return `Sua metade (${reais(metadeDe(p))}${cada}) entra nas despesas de casa + compras e sai da semana. ` +
+    `A fatura atual não muda.`;
 }
 
 const textoSaldo = (r: { saldo: number } | null) => !r ? ""
@@ -75,8 +71,9 @@ const textoPergunta = (g: Gasto) => `Entendi: ${g.descricao}, ${comoPaga(g)}, ${
 const agora = () => new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
 
 const BOAS_VINDAS = "Oi! Me conta o que você gastou, por escrito ou pelo microfone. Por exemplo: \"gastei 180 no posto\", " +
-  "\"tênis 600 em 3x\", \"mercado 300 no cartão do Mateus\" ou \"presente de 100, só meu\" (no cartão do Mateus). " +
-  "Sem dizer nada, entendo cartão da Nathalia, dividido. " +
+  "\"tênis 600 em 3x\" ou \"mercado 300 no cartão do Mateus\". " +
+  "Aqui entram só as compras divididas com o Mateus; sem dizer nada, entendo cartão da Nathalia. " +
+  "Compra só sua, lance pelo Atualizar fatura atual, na guia Nathalia. " +
   "Eu mostro o que entendi e só lanço (nos gastos do casal e, no seu cartão, na fatura atual) depois que você confirmar. " +
   "Nas compras parceladas, entra na fatura atual só a 1ª parcela.";
 

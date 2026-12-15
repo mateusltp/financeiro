@@ -11,12 +11,11 @@ type Linha = CompraLida & { k: number; destino: Destino };
 
 const DESTINOS: Record<"mateus" | "nathalia", { valor: Destino; nome: string }[]> = {
   mateus: [
-    { valor: "ignorar", nome: "Não entra (só do Mateus)" },
+    { valor: "ignorar", nome: "Não entra (não é dividida)" },
     { valor: "compras", nome: "Cartão Mateus, dividido" },
-    { valor: "cartao_mateus", nome: "Da Nathalia (100%)" },
   ],
   nathalia: [
-    { valor: "ignorar", nome: "Não entra (só da Nathalia)" },
+    { valor: "ignorar", nome: "Não entra (não é dividida)" },
     { valor: "cartao_nathalia", nome: "Cartão Nathalia, dividido" },
   ],
 };
@@ -43,7 +42,7 @@ async function reduzir(arquivo: File): Promise<string> {
 export function ImportarPrint({ mes, meses }: { mes: string; meses: { valor: string; nome: string }[] }) {
   const router = useRouter();
   const [aberto, setAberto] = useState(false);
-  const [cartao, setCartao] = useState<"mateus" | "nathalia">("mateus");
+  const [cartao, setCartao] = useState<"mateus" | "nathalia">("nathalia");
   const [arquivos, setArquivos] = useState<File[]>([]);
   const [lendo, setLendo] = useState(false);
   const [gravando, setGravando] = useState(false);
@@ -105,15 +104,15 @@ export function ImportarPrint({ mes, meses }: { mes: string; meses: { valor: str
     <section className="panel importar-print">
       <h2>Importar print da fatura</h2>
       <p className="muted">
-        Tire prints da fatura no app do banco (pode rolar e tirar vários). O Gemini lê as compras e você escolhe o destino
-        de cada uma nova. Nada é gravado antes de você confirmar. Salve as mudanças do mês antes de importar.
+        Tire prints da fatura no app do banco (pode rolar e tirar vários). O Gemini lê as compras e você escolhe as que são
+        divididas; as outras ficam como “Não entra” (compra só da Nathalia vai pelo Atualizar fatura atual). Nada é gravado antes de você confirmar. Salve as mudanças do mês antes de importar.
       </p>
       <div className="fields">
         <label>
           Cartão
           <select value={cartao} onChange={(e) => { setCartao(e.target.value as "mateus" | "nathalia"); setLinhas(null); }}>
-            <option value="mateus">Mateus</option>
             <option value="nathalia">Nathalia</option>
+            <option value="mateus">Mateus</option>
           </select>
         </label>
         <label>

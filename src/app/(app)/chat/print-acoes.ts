@@ -14,6 +14,8 @@ export type CompraParaImportar = {
 export async function importarPrint(mes: string, cartao: "mateus" | "nathalia", compras: CompraParaImportar[]):
   Promise<{ ok: true; lancados: number; ignorados: number; repetidos: number } | { ok: false; mensagem: string }> {
   if (!MES_RE.test(mes)) return { ok: false, mensagem: "Mês inválido." };
+  // Print é só para compras divididas; compra só da Nathalia vai pelo "Atualizar fatura atual".
+  if (compras.some((c) => c.destino === "cartao_mateus")) return { ok: false, mensagem: "O print aceita só compras divididas." };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("importar_print", { p_mes: mes, p_cartao: cartao, p_itens: compras });
   if (error) return { ok: false, mensagem: error.message };
