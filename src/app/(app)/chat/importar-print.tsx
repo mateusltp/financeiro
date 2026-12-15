@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { reais } from "@/lib/dinheiro";
 import type { CompraLida, RespostaPrint } from "@/app/api/print/route";
-import { importarPrint, type CompraParaImportar } from "./acoes";
+import { importarPrint, type CompraParaImportar } from "./print-acoes";
 
 type Destino = CompraParaImportar["destino"];
 type Linha = CompraLida & { k: number; destino: Destino };
@@ -140,8 +140,8 @@ export function ImportarPrint({ mes, meses }: { mes: string; meses: { valor: str
               </select>
             </label>
             <p className="muted">
-              {linhas.length} compra(s) lida(s), {novas.length} nova(s). Parceladas entram da parcela do print até a última,
-              uma por mês.
+              {linhas.length} compra(s) na lista, {novas.length} nova(s). Parceladas entram da parcela do print até a última,
+              uma por mês. O ✕ tira a compra da lista sem gravar nada (num próximo print ela aparece de novo).
             </p>
           </div>
           {novas.length > 1 && (
@@ -156,7 +156,7 @@ export function ImportarPrint({ mes, meses }: { mes: string; meses: { valor: str
           )}
           <div className="table-wrap">
             <table className="editavel">
-              <thead><tr><th>Data</th><th>Compra</th><th className="amount">Valor</th><th>Parcela</th><th>Destino</th></tr></thead>
+              <thead><tr><th>Data</th><th>Compra</th><th className="amount">Valor</th><th>Parcela</th><th>Destino</th><th></th></tr></thead>
               <tbody>
                 {linhas.map((l) => (
                   <tr key={l.k} className={l.conhecida ? "muted" : undefined}>
@@ -177,6 +177,10 @@ export function ImportarPrint({ mes, meses }: { mes: string; meses: { valor: str
                           {DESTINOS[cartao].map((d) => <option key={d.valor} value={d.valor}>{d.nome}</option>)}
                         </select>
                       )}
+                    </td>
+                    <td>
+                      <button type="button" className="tirar" aria-label={`Tirar ${l.descricao} da lista`} title="Tirar da lista"
+                        onClick={() => setLinhas((ls) => ls && ls.filter((x) => x.k !== l.k))}>✕</button>
                     </td>
                   </tr>
                 ))}
