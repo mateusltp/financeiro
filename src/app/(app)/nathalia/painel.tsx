@@ -6,7 +6,7 @@ import { parcelasProximoMes, planoSemanal } from "@/lib/nathalia/plano";
 import { despesasDaPlanilha } from "@/lib/nathalia/despesas";
 import { SeletorMes } from "./seletor-mes";
 import { AtualizarFatura } from "./atualizar-fatura";
-import { GastosCartao, type Gasto, type GastoMateus } from "./gastos-cartao";
+import { GastosCartao, type Gasto, type GastoCasal } from "./gastos-cartao";
 
 const dataBR = (d: string) => d.split("-").reverse().join("/");
 
@@ -18,7 +18,8 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   const mes = MES_RE.test(pedido) ? pedido : hoje.slice(0, 7);
 
   const supabase = await createClient();
-  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas, histDespesasQ, doMateusQ] = await Promise.all([
+  const mesContas = somarMeses(mes, 1);
+  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas, histDespesasQ, casalQ, printQ] = await Promise.all([
     supabase.from("resumo_mes").select("salario, guardado, fatura_atual, despesas_casa").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_atual_historico").select("data, valor_novo, gasto, origem").eq("mes", mes).order("id"),
     supabase.from("gasto_cartao").select("id, data, descricao, total, parcelas, parcela, desconto").eq("mes", mes).order("criado_em"),
@@ -26,12 +27,12 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     supabase.from("fatura_item").select("tipo, titular, parcela, valor").eq("mes", mes),
     despesasDaPlanilha(supabase, mes),
     supabase.from("despesas_historico").select("data, valor, credito_cartao").eq("mes", mes).order("id"),
-    // Lançados no chat neste mês no cartão do Mateus: a 1ª parcela está nas contas do mês seguinte.
-    supabase.from("gastos_casal_item").select("lancamento, data, descricao, valor, secao")
-      .eq("mes", somarMeses(mes, 1)).eq("origem", "chat").in("secao", ["compras", "cartao_mateus"])
-      .gte("data", `${mes}-01`).lt("data", `${somarMeses(mes, 1)}-01`).order("data"),
+    // Lançados pelo chat ou pelo print nas contas do mês seguinte (a 1ª parcela está lá).
+    supabase.from("gastos_casal_item").select("lancamento, data, descricao, valor, secao, origem")
+      .eq("mes", mesContas).in("origem", ["chat", "print"]).order("data"),
+    supabase.from("print_compra").select("lancamento").eq("mes", mesContas).not("lancamento", "is", null),
   ]);
-  const erro = [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, histDespesasQ, doMateusQ].find((q) => q.error)?.error;
+  const erro = [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, histDespesasQ, casalQ, printQ].find((q) => q.error)?.error;
   if (erro) {
     return (
       <>
@@ -50,6 +51,12 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
       ` (contas de ${mesCurto(despesas.mesPlanilha)})`
     : "Valor digitado no Supabase (mês sem contas da casa)";
   const gastos = (gastosQ.data ?? []) as Gasto[];
+  // Na lista do mês: do chat, os lançados neste mês no cartão do Mateus (os do cartão dela já estão em gastos);
+  // do print, os que começaram nestas contas.
+  const doPrint = new Set((printQ.data ?? []).map((p) => p.lancamento as string));
+  const doCasal = ((casalQ.data ?? []) as GastoCasal[]).filter((g) => g.origem === "print"
+    ? doPrint.has(g.lancamento)
+    : g.secao !== "cartao_nathalia" && g.data.slice(0, 7) === mes);
   const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], gastos, histDespesasQ.data ?? [],
     despesas?.creditoCartao ?? 0);
   const semanaAtual = plano.ok ? plano.semanas.find((s) => s.atual) : undefined;
@@ -147,7 +154,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
         </details>
       )}
 
-      <GastosCartao gastos={gastos} doMateus={(doMateusQ.data ?? []) as GastoMateus[]} />
+      <GastosCartao gastos={gastos} doCasal={doCasal} />
     </>
   );
 }

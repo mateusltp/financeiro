@@ -1,5 +1,7 @@
 -- Gasto no cartão da Nathalia lançado pelo chat fica ligado ao lançamento nos gastos do casal.
 -- Excluir o gasto (guia Nathalia ou Desfazer do chat) tira também as parcelas dos gastos do casal.
+-- Excluir um lançamento do casal que veio do print apaga também o registro em print_compra:
+-- a compra volta como nova no próximo print.
 -- Pode rodar de novo sem erro.
 
 alter table gasto_cartao add column if not exists lancamento_casal uuid;
@@ -28,5 +30,23 @@ end $$;
 
 revoke execute on function excluir_gasto_cartao from public, anon;
 grant execute on function excluir_gasto_cartao to authenticated;
+
+create or replace function excluir_gasto_casal(p_lancamento uuid) returns int
+language plpgsql security definer set search_path = public as $$
+declare
+  v_meses text[];
+  v_mes text;
+begin
+  if not eh_membro() then raise exception 'Sem permissão.'; end if;
+  with apagados as (delete from gastos_casal_item where lancamento = p_lancamento returning mes)
+  select array_agg(distinct mes) into v_meses from apagados;
+  if v_meses is null then raise exception 'Lançamento não encontrado (já foi apagado?).'; end if;
+  delete from print_compra where lancamento = p_lancamento;
+  foreach v_mes in array v_meses loop perform interno.recalcular_casa(v_mes); end loop;
+  return array_length(v_meses, 1);
+end $$;
+
+revoke execute on function excluir_gasto_casal from public, anon;
+grant execute on function excluir_gasto_casal to authenticated;
 
 notify pgrst, 'reload schema';

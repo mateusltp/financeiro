@@ -14,7 +14,7 @@ import { secoesGastosCasal, type ItemGastos } from "@/lib/casa/gastos-casal";
 
 // creditoCartao: a parte das despesas que muda a semana em que entra, inteira, em vez de se espalhar:
 //   + metade das compras divididas no cartão da Nathalia (volta para ela; já descontada de "compras");
-//   − o que ela lançou no chat no cartão do Mateus (metade se dividido, tudo se for só dela), que sai da semana.
+//   − o que entrou pelo chat ou pelo print no cartão do Mateus (metade se dividido, tudo se for só dela), que sai da semana.
 // Fica em despesas_historico.credito_cartao; o plano semanal aplica a diferença na semana do registro.
 export type DespesasCalculadas = {
   total: number; casa: number; compras: number; extras: number; creditoCartao: number; mesPlanilha: string;
@@ -37,7 +37,7 @@ export async function despesasDaPlanilha(supabase: SupabaseClient, mes: string):
     ? secoesGastosCasal(gastosMesQ.data.formato as "secoes" | "antigo", (itensQ.data ?? []) as ItemGastos[])
     : null;
   const compras = secoes?.total ?? 0;
-  const doChat = gastosMesQ.data?.formato === "secoes" ? (itensQ.data ?? []).filter((i) => i.origem === "chat") : [];
+  const doChat = gastosMesQ.data?.formato === "secoes" ? (itensQ.data ?? []).filter((i) => i.origem === "chat" || i.origem === "print") : [];
   const chatCartaoMateus = doChat.reduce((t, i) =>
     t + (i.secao === "compras" ? Math.round(Number(i.valor) / 2) : i.secao === "cartao_mateus" ? Number(i.valor) : 0), 0);
   const creditoCartao = -(secoes?.secoes.find((s) => s.chave === "cartaoNathalia")?.subtotal ?? 0) - chatCartaoMateus;
