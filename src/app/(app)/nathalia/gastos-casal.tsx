@@ -36,13 +36,13 @@ export async function GastosCasal({ mes, mesNathalia }: { mes: string; mesNathal
           <div className="table-wrap">
             <table>
               <thead>
-                <tr><th>Item</th><th className="amount">Valor lançado</th><th className="amount">{i === 2 ? "Descontado" : "Nathalia paga"}</th></tr>
+                <tr><th>Item</th><th>Parcela</th><th className="amount">Valor lançado</th><th className="amount">{i === 2 ? "Descontado" : "Nathalia paga"}</th></tr>
               </thead>
               <tbody>
                 {s.itens.length ? s.itens.map((it, k) => (
-                  <tr key={k}><td>{it.nome}</td><td className="amount">{reais(it.valor)}</td><Valor c={it.parte} /></tr>
-                )) : <tr><td>Sem lançamentos neste mês</td><td className="amount">-</td><td className="amount">-</td></tr>}
-                <tr className="total"><td>Subtotal</td><td className="amount">{reais(s.bruto)}</td><Valor c={s.subtotal} /></tr>
+                  <LinhaItem key={k} nome={it.nome} valor={it.valor} parte={it.parte} />
+                )) : <tr><td>Sem lançamentos neste mês</td><td /><td className="amount">-</td><td className="amount">-</td></tr>}
+                <tr className="total"><td>Subtotal</td><td /><td className="amount">{reais(s.bruto)}</td><Valor c={s.subtotal} /></tr>
               </tbody>
             </table>
           </div>
@@ -59,6 +59,29 @@ function Card({ rotulo, valor, nota, destaque }: { rotulo: string; valor: string
       <strong>{valor}</strong>
       {nota && <small>{nota}</small>}
     </div>
+  );
+}
+
+// Parcela no fim da descrição: "Tênis (2/3)" (chat e print) ou "Iphone 3/10". Vira a barrinha, como na lista do cartão.
+const PARCELA = /\s*\(?(\d{1,2})\/(\d{1,2})\)?\s*$/;
+function LinhaItem({ nome, valor, parte }: { nome: string; valor: number; parte: number }) {
+  const m = PARCELA.exec(nome);
+  const i = m ? Number(m[1]) : 0, n = m ? Number(m[2]) : 0;
+  const ok = m && i >= 1 && n >= 2 && i <= n;
+  return (
+    <tr>
+      <td>{ok ? nome.slice(0, m.index) : nome}</td>
+      <td>
+        {ok ? (
+          <div className="progress" aria-label={`Parcela ${i} de ${n}`}>
+            <div style={{ width: `${(100 * i) / n}%` }} />
+            <span>{i}/{n}</span>
+          </div>
+        ) : "À vista"}
+      </td>
+      <td className="amount">{reais(valor)}</td>
+      <Valor c={parte} />
+    </tr>
   );
 }
 
