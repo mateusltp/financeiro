@@ -39,3 +39,12 @@ export function dataDaNotificacao(ddmm: string, hoje: string): string {
   const d = new Date(iso + "T12:00:00Z");
   return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === iso && iso <= hoje ? iso : hoje;
 }
+
+// Finais de cartão conhecidos (a automação do iPhone recebe as notificações de todos os cartões).
+const CARTOES_POR_FINAL: Record<string, "mateus" | "nathalia"> = { "3435": "nathalia", "1684": "mateus", "8695": "mateus" };
+
+// "...no cartão final 1684 no valor..." -> "mateus". Final desconhecido ou ausente: null (a rota ignora a notificação).
+export function cartaoDaNotificacao(texto: string): "mateus" | "nathalia" | null {
+  const m = texto.match(/final\s*(\d{4})/i);
+  return (m && CARTOES_POR_FINAL[m[1]]) || null;
+}

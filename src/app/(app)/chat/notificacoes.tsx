@@ -10,7 +10,7 @@ export type Pendente = {
   id: string; cartao: "mateus" | "nathalia"; data: string; descricao: string; valor: number; parcelas: number; texto: string;
 };
 
-// Compras que chegaram pelas notificações do banco (Atalhos do iPhone) e esperam decisão: dividido ou ignorar.
+// Compras que chegaram pelas notificações do banco (Atalhos do iPhone) e esperam decisão: quem paga (dividir por 2, só Nathalia ou só Mateus).
 export function Notificacoes({ pendentes }: { pendentes: Pendente[] }) {
   const router = useRouter();
   const [lista, setLista] = useState(pendentes);
@@ -28,7 +28,7 @@ export function Notificacoes({ pendentes }: { pendentes: Pendente[] }) {
     setOcupado(false);
     if (!r.ok) return setMsg({ texto: r.mensagem, erro: true });
     setLista([]);
-    setMsg({ texto: `${r.lancados} lançada(s) nos gastos do casal, ${r.ignorados} ignorada(s)` +
+    setMsg({ texto: `${r.lancados} lançada(s) nas contas, ${r.ignorados + r.descartados} sem lançamento` +
       (r.repetidos ? `, ${r.repetidos} já estavam lançadas.` : ".") });
     router.refresh();
   }
@@ -44,7 +44,7 @@ export function Notificacoes({ pendentes }: { pendentes: Pendente[] }) {
       <h2>Compras das notificações {lista.length > 0 && <span className="pill">{lista.length}</span>}</h2>
       {lista.length > 0 && (
         <>
-          <p className="muted">Chegaram pelo iPhone. Escolha o que é dividido e grave; o ✕ tira da lista sem gravar.</p>
+          <p className="muted">Chegaram pelo iPhone. Quem paga cada uma? <b>Só Mateus</b> não lança nada e só tira da lista; o ✕ também tira da lista, sem gravar.</p>
           <ul className="notif-lista">
             {lista.map((p) => (
               <li key={p.id}>
@@ -60,12 +60,12 @@ export function Notificacoes({ pendentes }: { pendentes: Pendente[] }) {
                   <button type="button" className="tirar" aria-label={`Tirar ${p.descricao} da lista`} title="Tirar da lista"
                     onClick={() => descartar(p.id)} disabled={ocupado}>✕</button>
                 </div>
-                <div className="segmento" role="radiogroup" aria-label={`Destino de ${p.descricao}`}>
-                  {(["dividido", "ignorar"] as const).map((d) => (
+                <div className="segmento" role="radiogroup" aria-label={`Quem paga ${p.descricao}`}>
+                  {(["dividido", "nathalia", "mateus"] as const).map((d) => (
                     <button key={d} type="button" role="radio" aria-checked={destino(p.id) === d}
                       className={destino(p.id) === d ? "ativo" : undefined}
                       onClick={() => setDestinos((x) => ({ ...x, [p.id]: d }))}>
-                      {d === "dividido" ? "Dividido (/2)" : "Não é do casal"}
+                      {d === "dividido" ? "Dividir por 2" : d === "nathalia" ? "Só Nathalia" : "Só Mateus"}
                     </button>
                   ))}
                 </div>

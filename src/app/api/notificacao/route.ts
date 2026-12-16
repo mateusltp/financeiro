@@ -3,10 +3,10 @@ import { createClient } from "@supabase/supabase-js";
 import { gerarJson } from "@/lib/gemini";
 import { hojeSP } from "@/lib/datas";
 import { reais } from "@/lib/dinheiro";
-import { INSTRUCAO_NOTIFICACAO, interpretarNotificacao } from "@/lib/notificacao/ler-notificacao";
+import { INSTRUCAO_NOTIFICACAO, cartaoDaNotificacao, interpretarNotificacao } from "@/lib/notificacao/ler-notificacao";
 
-// POST /api/notificacao?cartao=mateus|nathalia   Authorization: Bearer <NOTIFICACAO_TOKEN>
-// Corpo: o texto da notificação (texto puro ou JSON { "texto": "..." }). Chamado pelo Atalhos do iPhone.
+// POST /api/notificacao   Authorization: Bearer <NOTIFICACAO_TOKEN>
+// O cartão vem do "final XXXX" do texto (o ?cartao= da URL não é mais usado). Corpo: o texto da notificação (texto puro ou JSON { "texto": "..." }). Chamado pelo Atalhos do iPhone.
 // Se for compra aprovada no crédito, fica pendente na guia + para alguém escolher dividido/ignorar.
 export const maxDuration = 30;
 
@@ -20,7 +20,6 @@ function autorizado(request: Request): boolean {
 
 export async function POST(request: Request): Promise<Response> {
   if (!autorizado(request)) return Response.json({ ok: false, mensagem: "Não autorizado." }, { status: 401 });
-  const cartao = new URL(request.url).searchParams.get("cartao") === "nathalia" ? "nathalia" : "mateus";
 
   const bruto = (await request.text()).slice(0, 2000);
   let texto = bruto;
@@ -39,6 +38,10 @@ export async function POST(request: Request): Promise<Response> {
   const desde = new Date(Date.now() - 15 * 60 * 1000).toISOString();
   const repetida = await db.from("notificacao_compra").select("id").eq("texto", texto).gte("recebida_em", desde).limit(1);
   if (repetida.data?.length) return Response.json({ ok: true, mensagem: "Já recebida." });
+
+  // O cartão vem do "final XXXX" do texto. Final desconhecido ou ausente: não faz nada (nem chama o Gemini).
+  const cartao = cartaoDaNotificacao(texto);
+  if (!cartao) return Response.json({ ok: true, mensagem: "Cartão não reconhecido; ignorada." });
 
   let compra;
   try {

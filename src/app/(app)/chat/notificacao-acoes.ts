@@ -2,15 +2,19 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { somarMeses } from "@/lib/datas";
-import { importarPrint, type CompraParaImportar } from "./print-acoes";
+import { gravarCompras, type CompraParaImportar } from "@/lib/importar-compras";
 
-export type Decisao = { id: string; destino: "dividido" | "ignorar" };
+export type Decisao = { id: string; destino: "dividido" | "nathalia" | "mateus" };
 
-// Grava as compras das notificações pelo mesmo caminho do print (importar_print): "dividido" entra nos
-// gastos do casal das contas do mês seguinte ao da compra (como o chat), "ignorar" só fica guardado para o
-// print do fim do mês reconhecer. Os valores vêm do banco, não da tela.
+// Quem paga cada compra das notificações (os valores vêm do banco, não da tela), pelo mesmo caminho do print
+// (importar_print), nas contas do mês seguinte ao da compra:
+// - "dividido": gastos do casal, metade para cada um (como o chat);
+// - "nathalia": cartão do Mateus = seção cartao_mateus (ela paga 100%, sai da semana dela); cartão da Nathalia =
+//   nada nos gastos do casal (a compra já está na fatura dela, que entra pelo "Atualizar fatura atual"), só guardada
+//   para o print do fim do mês reconhecer;
+// - "mateus": não faz absolutamente nada: só tira da lista (como o ✕), sem guardar.
 export async function gravarNotificacoes(decisoes: Decisao[]):
-  Promise<{ ok: true; lancados: number; ignorados: number; repetidos: number } | { ok: false; mensagem: string }> {
+  Promise<{ ok: true; lancados: number; ignorados: number; repetidos: number; descartados: number } | { ok: false; mensagem: string }> {
   if (!decisoes.length) return { ok: false, mensagem: "Nada para gravar." };
   const supabase = await createClient();
   const { data, error } = await supabase.from("notificacao_compra")
@@ -20,23 +24,26 @@ export async function gravarNotificacoes(decisoes: Decisao[]):
 
   // importar_print recebe um cartão e um mês por vez.
   const grupos = new Map<string, { mes: string; cartao: "mateus" | "nathalia"; compras: CompraParaImportar[] }>();
+  let descartados = 0;
   for (const n of data ?? []) {
     const destino = decisoes.find((d) => d.id === n.id)?.destino;
     if (!destino) continue;
+    if (destino === "mateus") { descartados++; continue; }
     const cartao = n.cartao as "mateus" | "nathalia";
     const mes = somarMeses(String(n.data).slice(0, 7), 1);
     const chave = `${cartao}|${mes}`;
     const g = grupos.get(chave) ?? { mes, cartao, compras: [] };
     g.compras.push({
       data: n.data, descricao: n.descricao, valor: Number(n.valor), parcela: 1, parcelas: n.parcelas,
-      destino: destino === "ignorar" ? "ignorar" : cartao === "nathalia" ? "cartao_nathalia" : "compras",
+      destino: destino === "dividido" ? (cartao === "nathalia" ? "cartao_nathalia" : "compras")
+        : cartao === "mateus" ? "cartao_mateus" : "ignorar",
     });
     grupos.set(chave, g);
   }
 
-  const total = { lancados: 0, ignorados: 0, repetidos: 0 };
+  const total = { lancados: 0, ignorados: 0, repetidos: 0, descartados };
   for (const g of grupos.values()) {
-    const r = await importarPrint(g.mes, g.cartao, g.compras);
+    const r = await gravarCompras(g.mes, g.cartao, g.compras);
     if (!r.ok) return r;
     total.lancados += r.lancados; total.ignorados += r.ignorados; total.repetidos += r.repetidos;
   }
