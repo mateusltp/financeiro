@@ -1,11 +1,12 @@
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { MES_RE, dataBR, hojeSP, mesCurto, somarMeses } from "@/lib/datas";
+import { MES_RE, dataBR, hojeSP, mesCurto, mesLongo, somarMeses } from "@/lib/datas";
 import { reais } from "@/lib/dinheiro";
 import { parcelasProximoMes, planoSemanal } from "@/lib/nathalia/plano";
 import { despesasDaPlanilha } from "@/lib/nathalia/despesas";
 import { SeletorMes } from "./seletor-mes";
 import { AtualizarFatura } from "./atualizar-fatura";
+import { FecharFatura } from "./fechar-fatura";
 import { GastosCartao, type Gasto, type GastoCasal } from "./gastos-cartao";
 import { GastosCasal } from "./gastos-casal";
 import { Card } from "../ui";
@@ -28,7 +29,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
 
   const supabase = await createClient();
   const mesContas = somarMeses(mes, 1);
-  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas, histDespesasQ, casalQ, printQ, pendentesQ] = await Promise.all([
+  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas, histDespesasQ, casalQ, printQ, pendentesQ, fechadaQ] = await Promise.all([
     supabase.from("resumo_mes").select("salario, guardado, fatura_atual, despesas_casa").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_atual_historico").select("data, valor_novo, gasto, origem").eq("mes", mes).order("id"),
     supabase.from("gasto_cartao").select("id, data, descricao, total, parcelas, parcela, desconto").eq("mes", mes).order("criado_em"),
@@ -42,6 +43,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     supabase.from("print_compra").select("lancamento").eq("mes", mesContas).not("lancamento", "is", null),
     // Compras do cartão da Nathalia que chegaram pelas notificações e ainda não foram gravadas (aviso no Atualizar).
     supabase.from("notificacao_compra").select("id", { count: "exact", head: true }).eq("situacao", "pendente").eq("cartao", "nathalia"),
+    supabase.from("fatura_fechada").select("mes").eq("mes", mes).maybeSingle(),
   ]);
   const erro = [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, histDespesasQ, casalQ, printQ].find((q) => q.error)?.error;
   if (erro) {
@@ -53,6 +55,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     );
   }
 
+  const fechada = Boolean(fechadaQ.data); // sem erro de propósito: antes da migration a tela continua abrindo
   const digitado = resumoQ.data ?? { salario: null, guardado: null, fatura_atual: null, despesas_casa: null };
   // Despesas de casa + compras conjuntas vêm das contas da casa (bloco do mês seguinte), quando existir.
   const resumo = { ...digitado, despesas_casa: despesas?.total ?? digitado.despesas_casa };
@@ -95,7 +98,13 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
       {(() => {
         const fatura = (
           <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)}
-            acao={mes === hoje.slice(0, 7) ? <AtualizarFatura mes={mes} pendentes={pendentesQ.count ?? 0} /> : undefined} />
+            nota={fechada ? `Fechou. Compras novas vão para ${mesLongo(somarMeses(mes, 1))}.` : undefined}
+            acao={mes === hoje.slice(0, 7) ? (
+              <span className="card-acoes">
+                <FecharFatura mes={mes} fechada={fechada} nomeMes={mesLongo(mes)} nomeProximo={mesLongo(somarMeses(mes, 1))} />
+                <AtualizarFatura mes={mes} pendentes={pendentesQ.count ?? 0} />
+              </span>
+            ) : undefined} />
         );
         const casa = <Card rotulo="Casa + compras conjuntas" valor={reais(resumo.despesas_casa)} nota={notaDespesas} />;
         const proximas = <Card rotulo="Parcelas do próximo mês" valor={reais(parcelas)} nota={notaParcelas} />;

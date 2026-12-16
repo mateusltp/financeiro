@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
-// import { hojeSP, mesLongo, somarMeses } from "@/lib/datas";
+// import { mesLongo, somarMeses } from "@/lib/datas";
+import { hojeSP, mesLongo } from "@/lib/datas";
+import { mesFaturaAberta } from "@/lib/fatura-aberta";
 import { ChatGastos } from "./chat";
 // import { ImportarPrint } from "./importar-print"; // importar print escondido por enquanto
 import { Notificacoes, type Pendente } from "./notificacoes";
@@ -55,9 +57,11 @@ async function Print() {
 async function PendentesDasNotificacoes() {
   const supabase = await createClient();
   const { data, error } = await supabase.from("notificacao_compra")
-    .select("id, cartao, data, descricao, valor, parcelas, texto")
+    .select("id, cartao, data, descricao, valor, texto")
     .eq("situacao", "pendente").order("recebida_em").limit(50);
   if (error) return null; // tabela ainda não criada ou sem acesso: a guia continua funcionando
   const pendentes = (data ?? []).map((n) => ({ ...n, valor: Number(n.valor) })) as Pendente[];
-  return <Notificacoes pendentes={pendentes} />;
+  const hoje = hojeSP();
+  const aberta = await mesFaturaAberta(supabase, hoje).catch(() => ({ mes: hoje.slice(0, 7), fechou: false }));
+  return <Notificacoes pendentes={pendentes} fatura={{ nome: mesLongo(aberta.mes), fechou: aberta.fechou, fechada: mesLongo(hoje.slice(0, 7)) }} />;
 }

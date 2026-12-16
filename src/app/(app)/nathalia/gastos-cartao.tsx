@@ -22,7 +22,7 @@ export type GastoCasal = {
 };
 
 type Msg = { texto: string; erro?: boolean };
-type Resultado = { ok: true } | { ok: false; mensagem: string };
+type Resultado = { ok: true; reaberta?: number } | { ok: false; mensagem: string };
 // Exclusão esperando o prazo do Desfazer.
 type Pendente = { chave: string; texto: string; executar: () => Promise<Resultado>; timer: ReturnType<typeof setTimeout> };
 const PRAZO_DESFAZER = 6000;
@@ -47,6 +47,7 @@ export function GastosCartao({ gastos, doCasal = [] }: { gastos: Gasto[]; doCasa
       setMsg({ texto: `Não excluí: ${r.mensagem}`, erro: true });
       return;
     }
+    if (r.reaberta) setMsg({ texto: "Voltou para a lista da guia +, para salvar de novo na fatura certa." });
     router.refresh();
   }
 

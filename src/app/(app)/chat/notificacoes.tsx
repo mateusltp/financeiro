@@ -7,29 +7,38 @@ import { dataBR } from "@/lib/datas";
 import { descartarNotificacao, gravarNotificacoes, type Decisao } from "./notificacao-acoes";
 
 export type Pendente = {
-  id: string; cartao: "mateus" | "nathalia"; data: string; descricao: string; valor: number; parcelas: number; texto: string;
+  id: string; cartao: "mateus" | "nathalia"; data: string; descricao: string; valor: number; texto: string;
 };
 
-// Compras que chegaram pelas notificações do banco (Atalhos do iPhone) e esperam decisão: quem paga (dividir por 2, só Nathalia ou só Mateus).
-export function Notificacoes({ pendentes }: { pendentes: Pendente[] }) {
+type Destino = Decisao["destino"];
+const ROTULOS: Record<Destino, { curto: string; longo: string }> = {
+  dividido: { curto: "Dividir ÷2", longo: "Dividir por 2" },
+  nathalia: { curto: "Só Nathalia", longo: "Só Nathalia" },
+  mateus: { curto: "Só Mateus", longo: "Só Mateus (não faz nada)" },
+};
+
+// Compras que chegaram pelas notificações do banco (Atalhos do iPhone) e esperam decisão: quem paga e em quantas vezes.
+// O valor é o total da compra; no cartão da Nathalia a 1ª parcela soma na fatura aberta (fatura.nome).
+export function Notificacoes({ pendentes, fatura }: { pendentes: Pendente[]; fatura: { nome: string; fechou: boolean; fechada: string } }) {
   const router = useRouter();
   const [lista, setLista] = useState(pendentes);
-  const [destinos, setDestinos] = useState<Record<string, Decisao["destino"]>>({});
+  const [destinos, setDestinos] = useState<Record<string, Destino>>({});
+  const [parcelas, setParcelas] = useState<Record<string, number>>({});
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState<{ texto: string; erro?: boolean } | null>(null);
   if (!lista.length && !msg) return null;
 
   const destino = (id: string) => destinos[id] ?? "dividido";
+  const vezes = (id: string) => parcelas[id] ?? 1;
 
   async function gravar() {
     setOcupado(true);
     setMsg(null);
-    const r = await gravarNotificacoes(lista.map((p) => ({ id: p.id, destino: destino(p.id) })));
+    const r = await gravarNotificacoes(lista.map((p) => ({ id: p.id, destino: destino(p.id), parcelas: vezes(p.id) })));
     setOcupado(false);
     if (!r.ok) return setMsg({ texto: r.mensagem, erro: true });
     setLista([]);
-    setMsg({ texto: `${r.lancados} lançada(s) nas contas, ${r.ignorados + r.descartados} sem lançamento` +
-      (r.repetidos ? `, ${r.repetidos} já estavam lançadas.` : ".") });
+    setMsg({ texto: `${r.lancados} lançada(s)` + (r.descartados ? `, ${r.descartados} descartada(s).` : ".") });
     router.refresh();
   }
 
@@ -41,43 +50,54 @@ export function Notificacoes({ pendentes }: { pendentes: Pendente[] }) {
 
   return (
     <section className="panel notificacoes" aria-label="Compras das notificações">
-      <h2>Compras das notificações {lista.length > 0 && <span className="pill">{lista.length}</span>}</h2>
+      <h2>Notificações {lista.length > 0 && <span className="pill">{lista.length}</span>}</h2>
       {lista.length > 0 && (
         <>
-          <p className="muted">Chegaram pelo iPhone. Quem paga cada uma? No cartão da Nathalia a compra soma na fatura dela. <b>Só Mateus</b> (cartão do Mateus) não lança nada; o ✕ tira da lista sem gravar.</p>
+          <p className="muted notif-fatura">
+            Fatura da Nathalia: <b>{fatura.nome}</b>{fatura.fechou ? ` (${fatura.fechada} fechou)` : " (aberta)"}
+          </p>
           <ul className="notif-lista">
-            {lista.map((p) => (
-              <li key={p.id}>
-                <div className="notif-linha">
-                  <div>
+            {lista.map((p) => {
+              const d = destino(p.id), n = vezes(p.id);
+              const opcoes: Destino[] = p.cartao === "nathalia" ? ["dividido", "nathalia"] : ["dividido", "nathalia", "mateus"];
+              return (
+                <li key={p.id}>
+                  <div className="notif-topo">
                     <strong>{p.descricao}</strong>
-                    <small>
-                      {dataBR(p.data)} · cartão {p.cartao === "nathalia" ? "da Nathalia" : "do Mateus"}
-                      {p.parcelas > 1 && ` · ${p.parcelas}x`}
-                    </small>
+                    <b>{reais(p.valor)}</b>
+                    <button type="button" className="tirar" aria-label={`Tirar ${p.descricao} da lista`} title="Tirar da lista"
+                      onClick={() => descartar(p.id)} disabled={ocupado}>✕</button>
                   </div>
-                  <b>{reais(p.valor)}</b>
-                  <button type="button" className="tirar" aria-label={`Tirar ${p.descricao} da lista`} title="Tirar da lista"
-                    onClick={() => descartar(p.id)} disabled={ocupado}>✕</button>
-                </div>
-                <div className="segmento" role="radiogroup" aria-label={`Quem paga ${p.descricao}`}>
-                  {(p.cartao === "nathalia" ? (["dividido", "nathalia"] as const) : (["dividido", "nathalia", "mateus"] as const)).map((d) => (
-                    <button key={d} type="button" role="radio" aria-checked={destino(p.id) === d}
-                      className={destino(p.id) === d ? "ativo" : undefined}
-                      onClick={() => setDestinos((x) => ({ ...x, [p.id]: d }))}>
-                      {d === "dividido" ? "Dividir por 2" : d === "nathalia" ? "Só Nathalia" : "Só Mateus"}
-                    </button>
-                  ))}
-                </div>
-                <details><summary>Notificação</summary><small>{p.texto}</small></details>
-              </li>
-            ))}
+                  <small className="notif-meta" title={p.texto}>
+                    {dataBR(p.data)} · <span className={`tag tag-${p.cartao}`}>{p.cartao === "nathalia" ? "Nathalia" : "Mateus"}</span>
+                    {d !== "mateus" && n > 1 && ` · ${n}x de ${reais(Math.round(p.valor / n))}`}
+                  </small>
+                  <div className="notif-acoes">
+                    <div className="segmento" role="radiogroup" aria-label={`Quem paga ${p.descricao}`}>
+                      {opcoes.map((o) => (
+                        <button key={o} type="button" role="radio" aria-checked={d === o} title={ROTULOS[o].longo}
+                          className={d === o ? "ativo" : undefined}
+                          onClick={() => setDestinos((x) => ({ ...x, [p.id]: o }))}>
+                          {ROTULOS[o].curto}
+                        </button>
+                      ))}
+                    </div>
+                    {d !== "mateus" && (
+                      <select aria-label={`Parcelas de ${p.descricao}`} value={n} disabled={ocupado}
+                        onChange={(e) => setParcelas((x) => ({ ...x, [p.id]: Number(e.target.value) }))}>
+                        {Array.from({ length: 12 }, (_, i) => i + 1).map((v) => (
+                          <option key={v} value={v}>{v === 1 ? "À vista" : `${v}x`}</option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
-          <div className="fields">
-            <button type="button" className="primary" onClick={gravar} disabled={ocupado}>
-              {ocupado ? "Gravando..." : `Gravar ${lista.length} compra(s)`}
-            </button>
-          </div>
+          <button type="button" className="primary notif-gravar" onClick={gravar} disabled={ocupado}>
+            {ocupado ? "Gravando..." : `Gravar ${lista.length} compra(s)`}
+          </button>
         </>
       )}
       {msg && <p className="notice" data-error={msg.erro ? "true" : undefined} role="status">{msg.texto}</p>}

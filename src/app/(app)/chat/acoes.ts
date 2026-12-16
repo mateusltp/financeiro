@@ -5,6 +5,7 @@ import { isAllowedEmail } from "@/lib/auth";
 import { hojeSP, somarMeses } from "@/lib/datas";
 import { planoSemanal, type GastoLancado } from "@/lib/nathalia/plano";
 import { despesasDaPlanilha, registrarDespesas } from "@/lib/nathalia/despesas";
+import { descontoDaFatura, mesFaturaAberta } from "@/lib/fatura-aberta";
 import { CATEGORIAS, type Categoria } from "@/lib/chat/entender-gasto";
 
 // Quanto sobra na semana atual, com o mesmo cálculo da tela da Nathalia.
@@ -55,10 +56,11 @@ export async function lancarGastoChat(g: GastoChat): Promise<{ ok: true; lancame
     if (!CATEGORIAS.includes(g.categoria)) return { ok: false, mensagem: "Categoria inválida." };
     const descricao = String(g.descricao ?? "").trim().slice(0, 70) || "Gasto";
     const hoje = hojeSP();
-    const mes = hoje.slice(0, 7);
+    // Cartão da Nathalia: fatura aberta (a do mês, ou a do seguinte depois de "Fatura fechou"); gastos do casal um mês depois.
+    const mes = (await mesFaturaAberta(supabase, hoje)).mes;
 
     const lancado = await supabase.rpc("lancar_gasto_casal", {
-      p_mes: somarMeses(mes, 1), p_secao: g.categoria, p_descricao: descricao, p_total: valor, p_parcelas: parcelas,
+      p_mes: somarMeses(g.categoria === "cartao_nathalia" ? mes : hoje.slice(0, 7), 1), p_secao: g.categoria, p_descricao: descricao, p_total: valor, p_parcelas: parcelas,
     });
     if (lancado.error) return { ok: false, mensagem: lancado.error.message };
     const casal = lancado.data as string;
@@ -67,7 +69,7 @@ export async function lancarGastoChat(g: GastoChat): Promise<{ ok: true; lancame
     let parcela: number | null = null;
     if (g.categoria === "cartao_nathalia") {
       const { data, error } = await supabase.rpc("lancar_gasto_cartao", {
-        p_mes: mes, p_descricao: descricao, p_total: valor, p_parcelas: parcelas, p_desconto: "semana", p_origem: "chat",
+        p_mes: mes, p_descricao: descricao, p_total: valor, p_parcelas: parcelas, p_desconto: descontoDaFatura(mes, hoje), p_origem: "chat",
       });
       if (error) {
         await supabase.rpc("excluir_gasto_casal", { p_lancamento: casal });
