@@ -9,18 +9,18 @@ const LINKS: ItemNav[] = [
   { href: "/nathalia", icon: "N", label: "Nathalia" },
   { href: "/casa", icon: "C", label: "Casa" },
   { href: "/chat", icon: "+", label: "Adicionar", classe: "nav-mais" },
+  { href: "/notificacoes", icon: "🔔", label: "Notificações", curto: "Avisos" },
   { href: "/fatura", icon: "F", label: "Fatura" },
 ];
-// Notificações do banco, Contas e Configurações: só o Mateus. A bolinha verde mostra quantas compras esperam.
+// Contas e Configurações: só o Mateus. A bolinha verde da guia Notificações mostra quantas compras esperam.
 const SO_MATEUS: ItemNav[] = [
-  { href: "/notificacoes", icon: "🔔", label: "Notificações", curto: "Avisos" },
   { href: "/contas", icon: "$", label: "Contas" },
   { href: "/configuracoes", icon: "⚙", label: "Configurações", curto: "Config." },
 ];
 
 export function NavLinks({ mateus = false, pendentes = 0 }: { mateus?: boolean; pendentes?: number }) {
   const pathname = usePathname();
-  const links = mateus ? [...LINKS.slice(0, 3), SO_MATEUS[0], ...LINKS.slice(3), ...SO_MATEUS.slice(1)] : LINKS;
+  const links = mateus ? [...LINKS, ...SO_MATEUS] : LINKS;
   return (
     <nav aria-label="Painéis financeiros">
       {links.map((link) => (

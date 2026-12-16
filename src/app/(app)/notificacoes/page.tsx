@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, mesLongo } from "@/lib/datas";
 import { mesFaturaAberta } from "@/lib/fatura-aberta";
@@ -8,7 +7,7 @@ import { Notificacoes, type Pendente } from "./lista";
 
 export const metadata: Metadata = { title: "Notificações" };
 
-// Compras que chegaram pelas notificações do banco no iPhone do Mateus e esperam decisão (só o Mateus vê esta guia).
+// Compras que chegaram pelas notificações do banco no iPhone do Mateus e esperam decisão (Mateus e Nathalia veem).
 export default function NotificacoesPage() {
   return (
     <>
@@ -25,10 +24,6 @@ export default function NotificacoesPage() {
 
 async function Pendentes() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  const { data: membro } = await supabase.from("membro").select("papel").eq("email", (user?.email ?? "").toLowerCase()).maybeSingle();
-  if (membro?.papel !== "mateus") redirect("/nathalia");
-
   const { data, error } = await supabase.from("notificacao_compra")
     .select("id, cartao, data, descricao, valor, texto")
     .eq("situacao", "pendente").order("recebida_em").limit(50);
