@@ -44,7 +44,7 @@ export function Notificacoes({ pendentes }: { pendentes: Pendente[] }) {
       <h2>Compras das notificações {lista.length > 0 && <span className="pill">{lista.length}</span>}</h2>
       {lista.length > 0 && (
         <>
-          <p className="muted">Chegaram pelo iPhone. Quem paga cada uma? <b>Só Mateus</b> não lança nada e só tira da lista; o ✕ também tira da lista, sem gravar.</p>
+          <p className="muted">Chegaram pelo iPhone. Quem paga cada uma? No cartão da Nathalia a compra soma na fatura dela. <b>Só Mateus</b> (cartão do Mateus) não lança nada; o ✕ tira da lista sem gravar.</p>
           <ul className="notif-lista">
             {lista.map((p) => (
               <li key={p.id}>
@@ -61,7 +61,7 @@ export function Notificacoes({ pendentes }: { pendentes: Pendente[] }) {
                     onClick={() => descartar(p.id)} disabled={ocupado}>✕</button>
                 </div>
                 <div className="segmento" role="radiogroup" aria-label={`Quem paga ${p.descricao}`}>
-                  {(["dividido", "nathalia", "mateus"] as const).map((d) => (
+                  {(p.cartao === "nathalia" ? (["dividido", "nathalia"] as const) : (["dividido", "nathalia", "mateus"] as const)).map((d) => (
                     <button key={d} type="button" role="radio" aria-checked={destino(p.id) === d}
                       className={destino(p.id) === d ? "ativo" : undefined}
                       onClick={() => setDestinos((x) => ({ ...x, [p.id]: d }))}>

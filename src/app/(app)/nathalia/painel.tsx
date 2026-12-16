@@ -28,7 +28,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
 
   const supabase = await createClient();
   const mesContas = somarMeses(mes, 1);
-  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas, histDespesasQ, casalQ, printQ] = await Promise.all([
+  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas, histDespesasQ, casalQ, printQ, pendentesQ] = await Promise.all([
     supabase.from("resumo_mes").select("salario, guardado, fatura_atual, despesas_casa").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_atual_historico").select("data, valor_novo, gasto, origem").eq("mes", mes).order("id"),
     supabase.from("gasto_cartao").select("id, data, descricao, total, parcelas, parcela, desconto").eq("mes", mes).order("criado_em"),
@@ -40,6 +40,8 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     supabase.from("gastos_casal_item").select("lancamento, data, descricao, valor, secao, origem")
       .eq("mes", mesContas).in("origem", ["chat", "print"]).order("data"),
     supabase.from("print_compra").select("lancamento").eq("mes", mesContas).not("lancamento", "is", null),
+    // Compras do cartão da Nathalia que chegaram pelas notificações e ainda não foram gravadas (aviso no Atualizar).
+    supabase.from("notificacao_compra").select("id", { count: "exact", head: true }).eq("situacao", "pendente").eq("cartao", "nathalia"),
   ]);
   const erro = [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, histDespesasQ, casalQ, printQ].find((q) => q.error)?.error;
   if (erro) {
@@ -93,7 +95,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
       {(() => {
         const fatura = (
           <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)}
-            acao={mes === hoje.slice(0, 7) ? <AtualizarFatura mes={mes} /> : undefined} />
+            acao={mes === hoje.slice(0, 7) ? <AtualizarFatura mes={mes} pendentes={pendentesQ.count ?? 0} /> : undefined} />
         );
         const casa = <Card rotulo="Casa + compras conjuntas" valor={reais(resumo.despesas_casa)} nota={notaDespesas} />;
         const proximas = <Card rotulo="Parcelas do próximo mês" valor={reais(parcelas)} nota={notaParcelas} />;
