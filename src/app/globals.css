@@ -281,3 +281,19 @@ details.semanas .calc-rodape { margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* Guia +: compras que chegaram pelas notificações do iPhone */
+.notificacoes h2 { display: flex; align-items: center; gap: 8px; }
+.pill { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; background: #087c66; color: white; font-size: 12px; }
+.notif-lista { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 10px; }
+.notif-lista li { border: 1px solid #e2e8ef; border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; }
+.notif-linha { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 10px; }
+.notif-linha strong { display: block; overflow-wrap: anywhere; }
+.notif-linha small, .notif-lista details small { color: #748194; font-size: 12px; }
+.notif-linha b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.notificacoes button.tirar { padding: 4px 10px; min-width: 0; color: #a33; background: transparent; border-color: transparent; font-size: 16px; line-height: 1; }
+.segmento { display: inline-flex; border: 1px solid #d5dde6; border-radius: 10px; overflow: hidden; width: fit-content; }
+.segmento button { border: 0; border-radius: 0; background: white; padding: 8px 12px; font-size: 13px; }
+.segmento button + button { border-left: 1px solid #d5dde6; }
+.segmento button.ativo { background: #e7f5ef; color: #087259; font-weight: 700; }
+.notif-lista details summary { cursor: pointer; font-size: 12px; color: #748194; }

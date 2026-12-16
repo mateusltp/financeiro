@@ -4,10 +4,11 @@ import { createClient } from "@/lib/supabase/server";
 import { hojeSP, mesLongo, somarMeses } from "@/lib/datas";
 import { ChatGastos } from "./chat";
 import { ImportarPrint } from "./importar-print";
+import { Notificacoes, type Pendente } from "./notificacoes";
 
 export const metadata: Metadata = { title: "Adicionar" };
 
-// Guia "+": tudo o que adiciona gastos. O chat (texto ou microfone) e a importação de print da fatura.
+// Guia "+": tudo o que adiciona gastos. Compras das notificações do iPhone, print da fatura e o chat (texto ou microfone).
 export default function AdicionarPage() {
   return (
     <>
@@ -15,6 +16,9 @@ export default function AdicionarPage() {
         <div className="eyebrow">Lançamento rápido</div>
         <h1>Adicionar</h1>
       </header>
+      <Suspense fallback={null}>
+        <PendentesDasNotificacoes />
+      </Suspense>
       <Suspense fallback={null}>
         <Print />
       </Suspense>
@@ -45,4 +49,15 @@ async function Print() {
   const mes = somarMeses(atual, 1);
   const opcoes = meses.map((m) => ({ valor: m, nome: mesLongo(m) + (mesesCasa.includes(m) ? "" : " (novo)") }));
   return <ImportarPrint mes={mes} meses={opcoes} />;
+}
+
+// Compras que chegaram pelas notificações do banco e ainda esperam decisão (mais antigas primeiro).
+async function PendentesDasNotificacoes() {
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("notificacao_compra")
+    .select("id, cartao, data, descricao, valor, parcelas, texto")
+    .eq("situacao", "pendente").order("recebida_em").limit(50);
+  if (error) return null; // tabela ainda não criada ou sem acesso: a guia continua funcionando
+  const pendentes = (data ?? []).map((n) => ({ ...n, valor: Number(n.valor) })) as Pendente[];
+  return <Notificacoes pendentes={pendentes} />;
 }

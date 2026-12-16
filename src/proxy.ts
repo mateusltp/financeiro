@@ -32,7 +32,8 @@ export async function proxy(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isPublic = path === "/login" || path.startsWith("/auth/");
+  // /api/notificacao não usa login: o Atalhos do iPhone manda o NOTIFICACAO_TOKEN, conferido na rota.
+  const isPublic = path === "/login" || path.startsWith("/auth/") || path === "/api/notificacao";
 
   if (!isPublic && (!user || !isAllowedEmail(user.email))) {
     const url = request.nextUrl.clone();
