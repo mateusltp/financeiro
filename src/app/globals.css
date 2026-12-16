@@ -238,6 +238,7 @@ button.remover:hover { color: #b84640; }
   background: rgba(255, 255, 255, .95); border: 1px solid #e2e8ef; border-radius: 14px; box-shadow: 0 -4px 14px rgba(15, 30, 45, .06); }
 @media (max-width: 700px) { .barra-salvar { bottom: calc(86px + env(safe-area-inset-bottom)); } }
 .selo.alerta { background: #fff7e5; color: #805c0a; }
+@media (max-width: 700px) { .selo-desktop { display: none; } }
 .importar-print select { padding: 6px 8px; border-radius: 8px; border: 1px solid #d5dfe6; font: inherit; }
 .importar-print button.tirar { padding: 4px 10px; min-width: 0; color: #a33; background: transparent; border-color: transparent; font-size: 16px; line-height: 1; }
 
