@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { reais } from "@/lib/dinheiro";
 import { dataBR } from "@/lib/datas";
-import { descartarNotificacao, gravarNotificacoes, type Decisao } from "./notificacao-acoes";
+import { descartarNotificacao, gravarNotificacoes, type Decisao } from "./acoes";
 
 export type Pendente = {
   id: string; cartao: "mateus" | "nathalia"; data: string; descricao: string; valor: number; texto: string;
@@ -26,7 +26,6 @@ export function Notificacoes({ pendentes, fatura }: { pendentes: Pendente[]; fat
   const [parcelas, setParcelas] = useState<Record<string, number>>({});
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState<{ texto: string; erro?: boolean } | null>(null);
-  if (!lista.length && !msg) return null;
 
   const destino = (id: string) => destinos[id] ?? "dividido";
   const vezes = (id: string) => parcelas[id] ?? 1;
@@ -50,7 +49,8 @@ export function Notificacoes({ pendentes, fatura }: { pendentes: Pendente[]; fat
 
   return (
     <section className="panel notificacoes" aria-label="Compras das notificações">
-      <h2>Notificações {lista.length > 0 && <span className="pill">{lista.length}</span>}</h2>
+      <h2>Compras esperando {lista.length > 0 && <span className="pill">{lista.length}</span>}</h2>
+      {lista.length === 0 && !msg && <p className="muted">Nenhuma compra esperando. As notificações do banco aparecem aqui.</p>}
       {lista.length > 0 && (
         <>
           <p className="muted notif-fatura">

@@ -34,11 +34,14 @@ p { line-height: 1.65; }
 nav { display: grid; gap: 10px; }
 nav a { display: flex; align-items: center; gap: 12px; padding: 14px 12px; border-radius: 10px; text-decoration: none; color: #677789; font-weight: 650; }
 nav a[aria-current="page"] { background: #e7f5ef; color: #087259; }
-.nav-icon { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #edf1f6; font-size: 13px; }
+.nav-icon { position: relative; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #edf1f6; font-size: 13px; }
 /* "+" Adicionar: ícone verde no menu lateral; no celular, botão redondo saltado no meio da barra */
 nav a.nav-mais .nav-icon { background: #087c66; color: white; font-size: 20px; font-weight: 700; }
 nav a.nav-mais[aria-current="page"] .nav-icon { background: #065f4e; }
 nav a[aria-current="page"] .nav-icon { background: #ccebdc; }
+.nav-bolinha { position: absolute; top: -5px; right: -7px; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: #12b76a; color: white; border: 2px solid white; font-size: 10px; font-weight: 700; line-height: 13px; text-align: center; box-sizing: content-box; }
+.nav-curto { display: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .sidebar-foot { margin-top: auto; font-size: 12px; color: #7a8796; padding: 12px; line-height: 1.7; display: grid; gap: 10px; }
 main { margin-left: 232px; max-width: 1720px; padding: 36px; }
 .page-header { margin-bottom: 28px; }
@@ -54,6 +57,8 @@ main { margin-left: 232px; max-width: 1720px; padding: 36px; }
   .sidebar .brand, .sidebar-foot { display: none; }
   nav { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; width: 100%; }
   nav a { flex-direction: column; gap: 3px; padding: 5px; font-size: 11px; }
+  .nav-longo { display: none; }
+  .nav-curto { display: inline; }
   nav a.nav-mais { justify-content: flex-start; padding-top: 0; }
   nav a.nav-mais[aria-current="page"] { background: none; }
   nav a.nav-mais .nav-icon { width: 54px; height: 54px; border-radius: 50%; margin-top: -20px; font-size: 30px; font-weight: 600;

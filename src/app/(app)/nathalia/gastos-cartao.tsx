@@ -47,7 +47,7 @@ export function GastosCartao({ gastos, doCasal = [] }: { gastos: Gasto[]; doCasa
       setMsg({ texto: `Não excluí: ${r.mensagem}`, erro: true });
       return;
     }
-    if (r.reaberta) setMsg({ texto: "Voltou para a lista da guia +, para salvar de novo na fatura certa." });
+    if (r.reaberta) setMsg({ texto: "Voltou para a guia Notificações, para salvar de novo na fatura certa." });
     router.refresh();
   }
 
@@ -75,6 +75,23 @@ export function GastosCartao({ gastos, doCasal = [] }: { gastos: Gasto[]; doCasa
   const visiveis = gastos.filter((g) => !escondidos.includes(g.id));
   const casalVisiveis = doCasal.filter((g) => !escondidos.includes(g.lancamento));
   if (!visiveis.length && !casalVisiveis.length && !msg && !pendente) return null;
+  // Uma lista só, da data mais recente para a mais antiga (no mesmo dia, o lançado por último primeiro).
+  const linhas = [
+    ...visiveis.map((g) => ({
+      data: g.data, el: (
+        <LinhaGasto key={g.id} gasto={g}
+          onExcluir={() => excluir(g.id, `"${g.descricao}" excluído: saiu da fatura atual.`, () => excluirGastoCartao(g.id))} />
+      ),
+    })),
+    ...casalVisiveis.map((g) => ({
+      data: g.data, el: (
+        <LinhaCasal key={g.lancamento} gasto={g}
+          onExcluir={() => excluir(g.lancamento, g.origem === "print"
+            ? `"${g.descricao}" excluído das contas. Volta como nova no próximo print.`
+            : `"${g.descricao}" excluído: saiu das contas e voltou para a semana.`, () => excluirGastoCasal(g.lancamento))} />
+      ),
+    })),
+  ].map((l, i) => ({ ...l, i })).sort((a, b) => b.data.localeCompare(a.data) || b.i - a.i);
   return (
     <div className="panel">
       <h2>Gastos no cartão do mês</h2>
@@ -92,16 +109,7 @@ export function GastosCartao({ gastos, doCasal = [] }: { gastos: Gasto[]; doCasa
               <tr><th>Data</th><th>Descrição</th><th>Parcela</th><th>Desconto</th><th className="amount">Valor</th><th></th></tr>
             </thead>
             <tbody>
-              {visiveis.map((g) => (
-                <LinhaGasto key={g.id} gasto={g}
-                  onExcluir={() => excluir(g.id, `"${g.descricao}" excluído: saiu da fatura atual.`, () => excluirGastoCartao(g.id))} />
-              ))}
-              {casalVisiveis.map((g) => (
-                <LinhaCasal key={g.lancamento} gasto={g}
-                  onExcluir={() => excluir(g.lancamento, g.origem === "print"
-                    ? `"${g.descricao}" excluído das contas. Volta como nova no próximo print.`
-                    : `"${g.descricao}" excluído: saiu das contas e voltou para a semana.`, () => excluirGastoCasal(g.lancamento))} />
-              ))}
+              {linhas.map((l) => l.el)}
             </tbody>
           </table>
         </div>

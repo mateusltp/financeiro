@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 // Botão no cartão "Fatura atual": confirma que a fatura do banco fechou. Depois disso, as compras novas do cartão
-// da Nathalia (guia +) entram na fatura do mês seguinte. "Reabrir" desfaz, se foi apertado sem querer.
+// da Nathalia (guia Notificações) entram na fatura do mês seguinte. "Reabrir" desfaz, se foi apertado sem querer.
 export function FecharFatura({ mes, fechada, nomeMes, nomeProximo }: { mes: string; fechada: boolean; nomeMes: string; nomeProximo: string }) {
   const router = useRouter();
   const modal = useRef<HTMLDialogElement>(null);
@@ -33,7 +33,7 @@ export function FecharFatura({ mes, fechada, nomeMes, nomeProximo }: { mes: stri
           <p className="muted">
             {fechada
               ? `Use se apertou "Fechou" sem querer. As compras novas voltam a somar na fatura de ${nomeMes}.`
-              : `A partir de agora, as compras do cartão da Nathalia vão para a fatura de ${nomeProximo}. Se algo foi gravado na fatura errada, exclua na lista e a compra volta para a guia +.`}
+              : `A partir de agora, as compras do cartão da Nathalia vão para a fatura de ${nomeProximo}. Se algo foi gravado na fatura errada, exclua na lista e a compra volta para a guia Notificações.`}
           </p>
           {erro && <p className="notice" data-error="true" role="alert">{erro}</p>}
           <div className="actions">

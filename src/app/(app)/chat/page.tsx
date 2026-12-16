@@ -1,16 +1,13 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { createClient } from "@/lib/supabase/server";
-// import { mesLongo, somarMeses } from "@/lib/datas";
-import { hojeSP, mesLongo } from "@/lib/datas";
-import { mesFaturaAberta } from "@/lib/fatura-aberta";
+// import { Suspense } from "react";
+// import { createClient } from "@/lib/supabase/server";
+// import { hojeSP, mesLongo, somarMeses } from "@/lib/datas";
 import { ChatGastos } from "./chat";
 // import { ImportarPrint } from "./importar-print"; // importar print escondido por enquanto
-import { Notificacoes, type Pendente } from "./notificacoes";
 
 export const metadata: Metadata = { title: "Adicionar" };
 
-// Guia "+": tudo o que adiciona gastos. Compras das notificações do iPhone, print da fatura e o chat (texto ou microfone).
+// Guia "+": lançar gasto pelo chat (texto ou microfone). O print da fatura está escondido; as notificações têm guia própria.
 export default function AdicionarPage() {
   return (
     <>
@@ -18,11 +15,8 @@ export default function AdicionarPage() {
         <div className="eyebrow">Lançamento rápido</div>
         <h1>Adicionar</h1>
       </header>
-      <Suspense fallback={null}>
-        <PendentesDasNotificacoes />
-      </Suspense>
       {/* Importar print da fatura escondido por enquanto (as compras chegam pelas notificações). Para voltar:
-          descomente o import acima, a função Print comentada abaixo (com os imports de datas) e a linha abaixo.
+          descomente os imports acima, a função Print comentada abaixo e a linha abaixo.
       <Suspense fallback={null}><Print /></Suspense> */}
       <ChatGastos />
     </>
@@ -52,16 +46,3 @@ async function Print() {
   const opcoes = meses.map((m) => ({ valor: m, nome: mesLongo(m) + (mesesCasa.includes(m) ? "" : " (novo)") }));
   return <ImportarPrint mes={mes} meses={opcoes} />;
 } */
-
-// Compras que chegaram pelas notificações do banco e ainda esperam decisão (mais antigas primeiro).
-async function PendentesDasNotificacoes() {
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("notificacao_compra")
-    .select("id, cartao, data, descricao, valor, texto")
-    .eq("situacao", "pendente").order("recebida_em").limit(50);
-  if (error) return null; // tabela ainda não criada ou sem acesso: a guia continua funcionando
-  const pendentes = (data ?? []).map((n) => ({ ...n, valor: Number(n.valor) })) as Pendente[];
-  const hoje = hojeSP();
-  const aberta = await mesFaturaAberta(supabase, hoje).catch(() => ({ mes: hoje.slice(0, 7), fechou: false }));
-  return <Notificacoes pendentes={pendentes} fatura={{ nome: mesLongo(aberta.mes), fechou: aberta.fechou, fechada: mesLongo(hoje.slice(0, 7)) }} />;
-}

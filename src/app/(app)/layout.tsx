@@ -13,14 +13,19 @@ async function CurrentUser() {
   return <span>{name}</span>;
 }
 
-// "Configurações" só aparece para o Mateus.
+// Notificações, Contas e Configurações só aparecem para o Mateus.
 async function NavDoUsuario() {
   // Sem isto o Next tenta pré-renderizar e acha o Date.now() do Supabase (erro no dev).
   await connection();
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   const { data } = await supabase.from("membro").select("papel").eq("email", (user?.email ?? "").toLowerCase()).maybeSingle();
-  return <NavLinks mateus={data?.papel === "mateus"} />;
+  const mateus = data?.papel === "mateus";
+  // Bolinha verde da guia Notificações: compras esperando decisão (sem a tabela, ou com erro, some).
+  const { count } = mateus
+    ? await supabase.from("notificacao_compra").select("id", { count: "exact", head: true }).eq("situacao", "pendente")
+    : { count: 0 };
+  return <NavLinks mateus={mateus} pendentes={count ?? 0} />;
 }
 
 export default function AppLayout({ children }: LayoutProps<"/">) {

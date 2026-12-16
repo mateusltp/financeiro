@@ -7,7 +7,7 @@ import { registrarDespesas } from "@/lib/nathalia/despesas";
 
 type Excluido = { ok: true; reaberta: number } | { ok: false; mensagem: string };
 
-// Gasto que veio de uma notificação volta para a lista da guia + (para salvar de novo, na fatura certa).
+// Gasto que veio de uma notificação volta para a guia Notificações (para salvar de novo, na fatura certa).
 async function devolverParaNotificacoes(supabase: Awaited<ReturnType<typeof createClient>>, gasto: string | null, lancamento: string | null): Promise<number> {
   const { data, error } = await supabase.rpc("reabrir_notificacoes", { p_gasto: gasto, p_lancamento: lancamento });
   if (error) { console.error("Reabrir notificação:", error); return 0; }

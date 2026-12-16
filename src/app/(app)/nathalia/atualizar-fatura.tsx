@@ -48,7 +48,7 @@ export function AtualizarFatura({ mes, pendentes = 0 }: { mes: string; pendentes
           <h2 id="titulo-atualizar-fatura">Atualizar fatura atual</h2>
           {pendentes > 0 && (
             <p className="notice" data-error="true" role="alert">
-              Há {pendentes} compra(s) do cartão da Nathalia esperando na guia <a href="/chat">+</a>. Grave antes de atualizar:
+              Há {pendentes} compra(s) do cartão da Nathalia esperando na guia Notificações. Grave antes de atualizar:
               o valor do banco já inclui essas compras, e gravar depois as somaria de novo.
             </p>
           )}

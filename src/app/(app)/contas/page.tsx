@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, mesLongo, somarMeses } from "@/lib/datas";
 import { EditorContas, type DadosMes } from "./editor";
@@ -28,10 +29,11 @@ export default function ContasPage({ searchParams }: PageProps<"/contas">) {
 async function Contas({ searchParams }: { searchParams: PageProps<"/contas">["searchParams"] }) {
   const params = await searchParams;
   const supabase = await createClient();
-  // Aberta para os dois, por enquanto (o banco confere: interno.pode_editar_contas).
+  // Escondida da Nathalia no menu e fechada aqui (2026-12-16). O banco ainda deixa os dois editarem (interno.pode_editar_contas).
   const { data: { user } } = await supabase.auth.getUser();
   const { data: membro } = await supabase.from("membro").select("papel").eq("email", (user?.email ?? "").toLowerCase()).maybeSingle();
   if (!membro) return <p className="notice">Sem acesso às contas da casa.</p>;
+  if (membro.papel !== "mateus") redirect("/nathalia");
 
   const [casaQ, gastosQ] = await Promise.all([
     supabase.from("casa_mes").select("mes").order("mes"),
