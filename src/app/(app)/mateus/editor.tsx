@@ -118,8 +118,8 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
       <div className="mateus-grid">
         <div className="mateus-col">
       {SECOES.map((s) => (
-        <section className="panel" key={s.chave}>
-          <h2>{s.titulo}</h2>
+        <details className="panel mateus-bloco" key={s.chave} open>
+          <summary><h2>{s.titulo}</h2><b>{reais(linhas[s.chave].reduce((v, l) => v + (lerConta(l.valor) ?? 0), 0))}</b></summary>
           <div className="table-wrap">
             <table className="editavel">
               <tbody>
@@ -136,16 +136,16 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
             </table>
           </div>
           <button type="button" className="secundario" onClick={() => mexer(s.chave, (x) => [...x, { k: k(), descricao: "", valor: "" }])}>{s.novo}</button>
-        </section>
+        </details>
       ))}
 
-      <section className="panel">
-        <h2>Flash</h2>
+      <details className="panel mateus-bloco" open>
+        <summary><h2>Flash</h2><b>{reais(fl ?? 0)}</b></summary>
         <div className="fields">
           <label>Saldo do Flash <Valor valor={flash} onChange={(v) => { setFlash(v); setSujo(true); setMsg(null); }} /></label>
           <p className="muted">Soma ao total. Mudar o saldo só mexe na semana atual. Disponível no mês: <strong>{reais(t.disponivel)}</strong> (total {reais(t.total)} + flash {reais(fl ?? 0)}).</p>
         </div>
-      </section>
+      </details>
 
         </div>
         <div className="mateus-col">
