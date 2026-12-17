@@ -23,9 +23,12 @@ export default function MateusPage({ searchParams }: PageProps<"/mateus">) {
   );
 }
 
-// Modelo do primeiro mês (os nomes da planilha Continhas), sem valores.
+// Despesas padrão: aparecem sempre, nesta ordem, no começo da lista (sem valor, se o mês ainda não tem).
+const DESPESAS_PADRAO = ["C6", "C6 Nildo", "C6 Miguel", "Nubank", "XP"];
+
+// Modelo do primeiro mês, sem valores.
 const MODELO: ItemMateus[] = [
-  ...["Nubank", "C6", "XP", "Pé de meia", "Pais", "Seguro itau", "Aluguel", "Peladas"].map((descricao) => ({ secao: "despesa" as const, descricao, valor: 0 })),
+  ...[...DESPESAS_PADRAO, "Pé de meia", "Pais", "Seguro itau", "Aluguel", "Peladas"].map((descricao) => ({ secao: "despesa" as const, descricao, valor: 0 })),
   { secao: "outra", descricao: "Complemento", valor: 0 },
   { secao: "receita", descricao: "GFT", valor: 0 },
   { secao: "receita", descricao: "SYS", valor: 0 },
@@ -57,9 +60,20 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/mateus">["sear
   ]);
   const erro = mesQ.error ?? itensQ.error ?? histQ.error;
   if (erro) return <p className="notice" data-error="true" role="alert">{erro.message}</p>;
-  const itens: ItemMateus[] = base
+  const doMes: ItemMateus[] = base
     ? (itensQ.data ?? []).map((i) => ({ secao: i.secao as ItemMateus["secao"], descricao: i.descricao, valor: Number(i.valor) }))
     : MODELO;
+  // As despesas padrão vêm primeiro (com o valor que o mês já tem, ou zero); as outras seguem na ordem em que estavam.
+  const chave = (d: string) => d.trim().toLowerCase();
+  const padrao = DESPESAS_PADRAO.map((descricao) => ({
+    secao: "despesa" as const, descricao,
+    valor: doMes.find((i) => i.secao === "despesa" && chave(i.descricao) === chave(descricao))?.valor ?? 0,
+  }));
+  const itens: ItemMateus[] = [
+    ...padrao,
+    ...doMes.filter((i) => i.secao === "despesa" && !DESPESAS_PADRAO.some((d) => chave(d) === chave(i.descricao))),
+    ...doMes.filter((i) => i.secao !== "despesa"),
+  ];
 
   const dados: DadosMateus = {
     mes, existe, copiadoDe: existe || !base ? null : base,
