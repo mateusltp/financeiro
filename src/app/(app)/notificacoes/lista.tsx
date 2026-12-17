@@ -14,7 +14,7 @@ type Destino = Decisao["destino"];
 const ROTULOS: Record<Destino, { curto: string; longo: string }> = {
   dividido: { curto: "Dividir ÷2", longo: "Dividir por 2" },
   nathalia: { curto: "Só Nathalia", longo: "Só Nathalia" },
-  mateus: { curto: "Só Mateus", longo: "Só Mateus" },
+  mateus: { curto: "Só Mateus", longo: "Só Mateus (não faz nada)" },
 };
 
 // Compras que chegaram pelas notificações do banco (Atalhos do iPhone) e esperam decisão: quem paga e em quantas vezes.
@@ -70,7 +70,7 @@ export function Notificacoes({ pendentes, fatura }: { pendentes: Pendente[]; fat
                   </div>
                   <small className="notif-meta" title={p.texto}>
                     {dataBR(p.data)} · <span className={`tag tag-${p.cartao}`}>{p.cartao === "nathalia" ? "Nathalia" : "Mateus"}</span>
-                    {n > 1 && ` · ${n}x de ${reais(Math.round(p.valor / n))}`}
+                    {d !== "mateus" && n > 1 && ` · ${n}x de ${reais(Math.round(p.valor / n))}`}
                   </small>
                   <div className="notif-acoes">
                     <div className="segmento" role="radiogroup" aria-label={`Quem paga ${p.descricao}`}>
@@ -82,12 +82,14 @@ export function Notificacoes({ pendentes, fatura }: { pendentes: Pendente[]; fat
                         </button>
                       ))}
                     </div>
-                    <select aria-label={`Parcelas de ${p.descricao}`} value={n} disabled={ocupado}
-                      onChange={(e) => setParcelas((x) => ({ ...x, [p.id]: Number(e.target.value) }))}>
-                      {Array.from({ length: 12 }, (_, i) => i + 1).map((v) => (
-                        <option key={v} value={v}>{v === 1 ? "À vista" : `${v}x`}</option>
-                      ))}
-                    </select>
+                    {d !== "mateus" && (
+                      <select aria-label={`Parcelas de ${p.descricao}`} value={n} disabled={ocupado}
+                        onChange={(e) => setParcelas((x) => ({ ...x, [p.id]: Number(e.target.value) }))}>
+                        {Array.from({ length: 12 }, (_, i) => i + 1).map((v) => (
+                          <option key={v} value={v}>{v === 1 ? "À vista" : `${v}x`}</option>
+                        ))}
+                      </select>
+                    )}
                   </div>
                 </li>
               );

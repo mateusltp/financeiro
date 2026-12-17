@@ -14,7 +14,7 @@ export default function MateusPage({ searchParams }: PageProps<"/mateus">) {
       <header className="page-header">
         <div className="eyebrow">Só você</div>
         <h1>Mateus</h1>
-        <p className="muted">Receitas, despesas e flash do mês, com as compras do C6 saindo da semana. Mexeu num valor, as semanas se ajustam.</p>
+        <p className="muted">Receitas, despesas e flash do mês, lançados à mão. Mexeu num valor, as semanas se ajustam.</p>
       </header>
       <Suspense fallback={<p className="muted">Carregando...</p>}>
         <Guia searchParams={searchParams} />
@@ -50,14 +50,12 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/mateus">["sear
   // Mês novo começa com o último mês salvo antes dele (mesmos itens e valores); sem nenhum, com o modelo.
   const existe = salvos.includes(mes);
   const base = existe ? mes : [...salvos].reverse().find((m) => m < mes) ?? null;
-  const [mesQ, itensQ, histQ, comprasQ, fechadaQ] = await Promise.all([
+  const [mesQ, itensQ, histQ] = await Promise.all([
     supabase.from("mateus_mes").select("flash").eq("mes", base ?? "").maybeSingle(),
     supabase.from("mateus_item").select("secao, descricao, valor").eq("mes", base ?? "").order("secao").order("ordem"),
     supabase.from("mateus_historico").select("data, disponivel, flash").eq("mes", mes).order("data").order("criado_em"),
-    supabase.from("mateus_compra").select("id, data, descricao, valor, desconto").eq("mes", mes).order("data").order("criado_em"),
-    supabase.from("fatura_fechada").select("mes").eq("mes", atual).maybeSingle(),
   ]);
-  const erro = mesQ.error ?? itensQ.error ?? histQ.error ?? comprasQ.error ?? fechadaQ.error;
+  const erro = mesQ.error ?? itensQ.error ?? histQ.error;
   if (erro) return <p className="notice" data-error="true" role="alert">{erro.message}</p>;
   const itens: ItemMateus[] = base
     ? (itensQ.data ?? []).map((i) => ({ secao: i.secao as ItemMateus["secao"], descricao: i.descricao, valor: Number(i.valor) }))
@@ -69,9 +67,6 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/mateus">["sear
     itens,
     hoje,
     historico: (histQ.data ?? []).map((h) => ({ data: String(h.data), valor: Number(h.disponivel), flash: h.flash == null ? null : Number(h.flash) })),
-    compras: (comprasQ.data ?? []).map((c) => ({ id: c.id as string, data: String(c.data), descricao: c.descricao as string,
-      valor: Number(c.valor), desconto: c.desconto as "semana" | "dividir" })),
-    faturaFechou: Boolean(fechadaQ.data),
   };
   const opcoes = meses.map((m) => ({ valor: m, nome: mesLongo(m) + (salvos.includes(m) ? "" : " (novo)") }));
   return <EditorMateus key={`${mes}|${existe}`} dados={dados} meses={opcoes} />;

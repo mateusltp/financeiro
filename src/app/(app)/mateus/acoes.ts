@@ -2,7 +2,6 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, MES_RE } from "@/lib/datas";
-import { registrarDespesas } from "@/lib/nathalia/despesas";
 import { totaisMateus, type ItemMateus } from "@/lib/mateus/plano";
 
 // Grava o mês inteiro da guia Mateus (só o Mateus: o banco confere eh_mateus()). O "disponível" que vai para o histórico
@@ -14,13 +13,4 @@ export async function salvarMateus(mes: string, flash: number, itens: ItemMateus
   const { disponivel } = totaisMateus(itens, flash);
   const { error } = await supabase.rpc("salvar_mateus_mes", { p_mes: mes, p_flash: flash, p_itens: itens, p_disponivel: disponivel, p_hoje: hojeSP() });
   return error ? { ok: false, mensagem: error.message } : { ok: true };
-}
-
-// Exclui uma compra do C6: sai da semana e volta para a guia Notificações (se tinha ido para os gastos do casal, sai de lá também).
-export async function excluirCompraMateus(id: string): Promise<{ ok: true } | { ok: false; mensagem: string }> {
-  const supabase = await createClient();
-  const { error } = await supabase.rpc("excluir_compra_mateus", { p_id: id });
-  if (error) return { ok: false, mensagem: error.message };
-  await registrarDespesas(supabase, hojeSP()).catch((e) => console.error("Registrar despesas:", e));
-  return { ok: true };
 }

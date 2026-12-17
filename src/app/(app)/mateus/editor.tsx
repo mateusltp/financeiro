@@ -6,7 +6,7 @@ import { lerConta, paraEditar, reais } from "@/lib/dinheiro";
 import { dataBR, mesLongo } from "@/lib/datas";
 import { planoMateus, totaisMateus, type ItemMateus, type RegistroMateus } from "@/lib/mateus/plano";
 import { SemanaHero } from "../semana-hero";
-import { excluirCompraMateus, salvarMateus } from "./acoes";
+import { salvarMateus } from "./acoes";
 
 export type DadosMateus = {
   mes: string;
@@ -16,8 +16,6 @@ export type DadosMateus = {
   itens: ItemMateus[];
   hoje: string;
   historico: RegistroMateus[];
-  compras: { id: string; data: string; descricao: string; valor: number; desconto: "semana" | "dividir" }[];
-  faturaFechou: boolean;
 };
 
 type Linha = { k: number; descricao: string; valor: string };
@@ -27,9 +25,6 @@ const SECOES: { chave: Secao; titulo: string; novo: string; ex: string }[] = [
   { chave: "outra", titulo: "Complementos", novo: "+ Complemento", ex: "Ex.: Pix do Danilo" },
   { chave: "receita", titulo: "Receitas", novo: "+ Receita", ex: "Ex.: Salário" },
 ];
-
-// Esconde a lista de compras do C6 (as compras continuam descontando da semana). Voltar para true para mostrar.
-const MOSTRAR_COMPRAS = false;
 
 let ultimaChave = 0;
 const k = () => ++ultimaChave;
@@ -66,20 +61,9 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
   const fl = lerConta(flash);
   const invalidos = [flash, ...SECOES.flatMap((s) => linhas[s.chave].map((l) => l.valor))].filter((v) => lerConta(v) === null).length;
   const t = totaisMateus(itens, fl ?? 0);
-  const { semanas } = planoMateus(dados.mes, dados.hoje, t.disponivel, fl ?? 0, dados.historico,
-    dados.compras.map((c) => ({ data: c.data, parcela: c.valor, desconto: c.desconto })));
+  const { semanas } = planoMateus(dados.mes, dados.hoje, t.disponivel, fl ?? 0, dados.historico, []);
   const semanaAtual = semanas.find((s) => s.atual);
-  const totalCompras = dados.compras.reduce((v, c) => v + c.valor, 0);
-  const [excluindo, setExcluindo] = useState<string | null>(null);
 
-  async function excluirCompra(id: string) {
-    if (!confirm("Excluir esta compra? Ela volta para a guia Notificações.")) return;
-    setExcluindo(id);
-    const r = await excluirCompraMateus(id).catch(() => ({ ok: false as const, mensagem: "Não consegui falar com o servidor." }));
-    setExcluindo(null);
-    if (!r.ok) { setMsg({ texto: r.mensagem, erro: true }); return; }
-    router.refresh();
-  }
 
   async function salvar() {
     if (invalidos) { setMsg({ texto: "Há valores que não consegui ler (em vermelho). Use 1.234,56 ou contas como 32+112.", erro: true }); return; }
@@ -181,34 +165,6 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
         </p>
       </section>
 
-      {MOSTRAR_COMPRAS && <section className="panel">
-        <h2>Compras no C6 <small className="muted">{mesLongo(dados.mes)}</small></h2>
-        {dados.compras.length === 0 ? (
-          <p className="muted">Nenhuma compra. As do C6 (finais 1684 e 8695) entram pela guia Notificações e saem da semana da compra.</p>
-        ) : (
-          <div className="table-wrap">
-            <table>
-              <tbody>
-                {dados.compras.map((c) => (
-                  <tr key={c.id}>
-                    <td>{dataBR(c.data)}</td>
-                    <td>{c.descricao}{c.desconto === "dividir" && <small> · dividida nas semanas</small>}</td>
-                    <td className="amount">{reais(c.valor)}</td>
-                    <td><button type="button" className="remover" aria-label={`Excluir ${c.descricao}`} title="Excluir (volta para as notificações)"
-                      disabled={excluindo === c.id} onClick={() => excluirCompra(c.id)}>×</button></td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot><tr><th colSpan={2}>Total (1ª parcela de cada)</th><th className="amount">{reais(totalCompras)}</th><th /></tr></tfoot>
-            </table>
-          </div>
-        )}
-        <p className="muted">
-          Cada compra desconta a 1ª parcela inteira da semana .
-          {dados.faturaFechou && " A fatura deste mês fechou: as compras novas vão para o mês seguinte, divididas pelas semanas."}
-          {" "}As parcelas seguintes entram na fatura inicial do C6 dos próximos meses (digite lá).
-        </p>
-      </section>}
         </div>
       </div>
 
