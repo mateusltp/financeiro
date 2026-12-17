@@ -12,8 +12,9 @@ const LINKS: ItemNav[] = [
   { href: "/notificacoes", icon: "🔔", label: "Notificações", curto: "Avisos" },
   { href: "/fatura", icon: "F", label: "Fatura" },
 ];
-// Contas e Configurações: só o Mateus. A bolinha verde da guia Notificações mostra quantas compras esperam.
+// Mateus, Contas e Configurações: só o Mateus. A bolinha verde da guia Notificações mostra quantas compras esperam.
 const SO_MATEUS: ItemNav[] = [
+  { href: "/mateus", icon: "M", label: "Mateus" },
   { href: "/contas", icon: "$", label: "Contas" },
   { href: "/configuracoes", icon: "⚙", label: "Configurações", curto: "Config." },
 ];

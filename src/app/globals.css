@@ -56,7 +56,7 @@ main { margin-left: 232px; max-width: 1720px; padding: 36px; }
   .sidebar { inset: auto 0 0; width: 100%; height: calc(78px + env(safe-area-inset-bottom)); padding: 5px 12px calc(5px + env(safe-area-inset-bottom)); border-right: 0; border-top: 1px solid #dfe7ed; flex-direction: row; }
   .sidebar .brand, .sidebar-foot { display: none; }
   nav { grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; width: 100%; }
-  nav a { flex-direction: column; gap: 3px; padding: 5px; font-size: 11px; }
+  nav a { flex-direction: column; gap: 3px; padding: 5px 2px; font-size: 10.5px; }
   .nav-longo { display: none; }
   .nav-curto { display: inline; }
   nav a.nav-mais { justify-content: flex-start; padding-top: 0; }
@@ -310,3 +310,5 @@ details.semanas .calc-rodape { margin-top: 10px; }
 .segmento button + button { border-left: 1px solid #d5dde6; }
 .segmento button.ativo { background: #e7f5ef; color: #087259; font-weight: 700; }
 .notif-gravar { width: 100%; margin-top: 4px; }
+
+.panel table tr.atual td { background: #f1faf6; font-weight: 650; }

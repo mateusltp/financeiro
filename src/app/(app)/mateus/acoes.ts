@@ -1,0 +1,14 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { MES_RE } from "@/lib/datas";
+import type { ItemMateus } from "@/lib/mateus/plano";
+
+// Grava o mês inteiro da guia Mateus (só o Mateus: o banco confere eh_mateus()).
+export async function salvarMateus(mes: string, flash: number, itens: ItemMateus[]): Promise<{ ok: true } | { ok: false; mensagem: string }> {
+  if (!MES_RE.test(mes)) return { ok: false, mensagem: "Mês inválido." };
+  if (!Number.isSafeInteger(flash) || itens.some((i) => !Number.isSafeInteger(i.valor))) return { ok: false, mensagem: "Valor inválido." };
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("salvar_mateus_mes", { p_mes: mes, p_flash: flash, p_itens: itens });
+  return error ? { ok: false, mensagem: error.message } : { ok: true };
+}
