@@ -151,8 +151,8 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
         <div className="mateus-col">
           <SemanaHero semana={semanaAtual ?? semanas[0]} />
           <div className="cards three">
+            <div className="card"><span>Receitas + Complementos</span><strong>{reais(t.receitas)}</strong></div>
             <div className="card"><span>Despesas</span><strong>{reais(t.despesas)}</strong></div>
-            <div className="card"><span>Receitas</span><strong>{reais(t.receitas)}</strong></div>
             <div className={t.total < 0 ? "card alerta" : "card"}><span>Total</span><strong>{reais(t.total)}</strong><small>receitas − despesas</small></div>
           </div>
       <section className="panel">
