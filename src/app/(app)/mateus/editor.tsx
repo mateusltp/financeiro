@@ -62,7 +62,7 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
   const fl = lerConta(flash);
   const invalidos = [flash, ...SECOES.flatMap((s) => linhas[s.chave].map((l) => l.valor))].filter((v) => lerConta(v) === null).length;
   const t = totaisMateus(itens, fl ?? 0);
-  const { semanas } = planoMateus(dados.mes, dados.hoje, t.disponivel, dados.historico,
+  const { semanas } = planoMateus(dados.mes, dados.hoje, t.disponivel, fl ?? 0, dados.historico,
     dados.compras.map((c) => ({ data: c.data, parcela: c.valor, desconto: c.desconto })));
   const semanaAtual = semanas.find((s) => s.atual);
   const totalCompras = dados.compras.reduce((v, c) => v + c.valor, 0);
@@ -118,12 +118,14 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
           <strong>{reais((semanaAtual ?? semanas[0]).saldo)}</strong>
           <small>
             {semanaAtual ? `${dataBR(semanaAtual.inicio)} a ${dataBR(semanaAtual.fim)}` : mesLongo(dados.mes)}
-            {estourou && " · passou do limite"}
+            {estourou && " · passou do limite e sai das próximas semanas"}
           </small>
         </section>
-        <div className="card"><span>Despesas</span><strong>{reais(t.despesas)}</strong></div>
-        <div className="card"><span>Receitas</span><strong>{reais(t.receitas)}</strong></div>
-        <div className={t.total < 0 ? "card alerta" : "card"}><span>Total</span><strong>{reais(t.total)}</strong><small>receitas − despesas</small></div>
+        <div className="cards three">
+          <div className="card"><span>Despesas</span><strong>{reais(t.despesas)}</strong></div>
+          <div className="card"><span>Receitas</span><strong>{reais(t.receitas)}</strong></div>
+          <div className={t.total < 0 ? "card alerta" : "card"}><span>Total</span><strong>{reais(t.total)}</strong><small>receitas − despesas</small></div>
+        </div>
       </div>
 
       <div className="mateus-grid">
@@ -154,7 +156,7 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
         <h2>Flash</h2>
         <div className="fields">
           <label>Saldo do Flash <Valor valor={flash} onChange={(v) => { setFlash(v); setSujo(true); setMsg(null); }} /></label>
-          <p className="muted">Soma ao total. Disponível no mês: <strong>{reais(t.disponivel)}</strong> (total {reais(t.total)} + flash {reais(fl ?? 0)}).</p>
+          <p className="muted">Soma ao total. Mudar o saldo só mexe na semana atual. Disponível no mês: <strong>{reais(t.disponivel)}</strong> (total {reais(t.total)} + flash {reais(fl ?? 0)}).</p>
         </div>
       </section>
 

@@ -53,7 +53,7 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/mateus">["sear
   const [mesQ, itensQ, histQ, comprasQ, fechadaQ] = await Promise.all([
     supabase.from("mateus_mes").select("flash").eq("mes", base ?? "").maybeSingle(),
     supabase.from("mateus_item").select("secao, descricao, valor").eq("mes", base ?? "").order("secao").order("ordem"),
-    supabase.from("mateus_historico").select("data, disponivel").eq("mes", mes).order("data").order("criado_em"),
+    supabase.from("mateus_historico").select("data, disponivel, flash").eq("mes", mes).order("data").order("criado_em"),
     supabase.from("mateus_compra").select("id, data, descricao, valor, desconto").eq("mes", mes).order("data").order("criado_em"),
     supabase.from("fatura_fechada").select("mes").eq("mes", atual).maybeSingle(),
   ]);
@@ -68,7 +68,7 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/mateus">["sear
     flash: Number(mesQ.data?.flash ?? 0),
     itens,
     hoje,
-    historico: (histQ.data ?? []).map((h) => ({ data: String(h.data), valor: Number(h.disponivel) })),
+    historico: (histQ.data ?? []).map((h) => ({ data: String(h.data), valor: Number(h.disponivel), flash: h.flash == null ? null : Number(h.flash) })),
     compras: (comprasQ.data ?? []).map((c) => ({ id: c.id as string, data: String(c.data), descricao: c.descricao as string,
       valor: Number(c.valor), desconto: c.desconto as "semana" | "dividir" })),
     faturaFechou: Boolean(fechadaQ.data),
