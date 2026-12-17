@@ -343,10 +343,11 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
 type Filtro = "todos" | "resumo" | "casa" | "mercado" | "casal";
 const FILTROS: { chave: Filtro; nome: string }[] = [
   { chave: "todos", nome: "Todos" },
-  { chave: "resumo", nome: "Resumo do mês" },
   { chave: "casa", nome: "Despesas da casa" },
   { chave: "mercado", nome: "Mercado" },
   { chave: "casal", nome: "Gastos do casal" },
+  { chave: "resumo", nome: "Resumo do mês" }
+
 ];
 
 const anterior = (mes: string) => {
