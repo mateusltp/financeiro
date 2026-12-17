@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, MES_RE } from "@/lib/datas";
 import { totaisMateus, type ItemMateus } from "@/lib/mateus/plano";
+import { complementoNathalia } from "@/lib/mateus/complemento-nathalia";
 
 // Grava o mês inteiro da guia Mateus (só o Mateus: o banco confere eh_mateus()). O "disponível" que vai para o histórico
 // é calculado aqui, e não vem da tela.
@@ -10,7 +11,7 @@ export async function salvarMateus(mes: string, flash: number, itens: ItemMateus
   if (!MES_RE.test(mes)) return { ok: false, mensagem: "Mês inválido." };
   if (!Number.isSafeInteger(flash) || itens.some((i) => !Number.isSafeInteger(i.valor))) return { ok: false, mensagem: "Valor inválido." };
   const supabase = await createClient();
-  const { disponivel } = totaisMateus(itens, flash);
+  const { disponivel } = totaisMateus(itens, flash, await complementoNathalia(supabase, mes).catch(() => 0));
   const { error } = await supabase.rpc("salvar_mateus_mes", { p_mes: mes, p_flash: flash, p_itens: itens, p_disponivel: disponivel, p_hoje: hojeSP() });
   return error ? { ok: false, mensagem: error.message } : { ok: true };
 }

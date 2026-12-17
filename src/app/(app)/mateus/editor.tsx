@@ -15,6 +15,7 @@ export type DadosMateus = {
   flash: number;
   itens: ItemMateus[];
   hoje: string;
+  complNath: number; // Complemento Nathalia: total dos gastos do casal (automático)
   historico: RegistroMateus[];
 };
 
@@ -60,7 +61,7 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
     .map((l) => ({ secao: s.chave, descricao: l.descricao.trim(), valor: lerConta(l.valor) ?? 0 })));
   const fl = lerConta(flash);
   const invalidos = [flash, ...SECOES.flatMap((s) => linhas[s.chave].map((l) => l.valor))].filter((v) => lerConta(v) === null).length;
-  const t = totaisMateus(itens, fl ?? 0);
+  const t = totaisMateus(itens, fl ?? 0, dados.complNath);
   const { semanas } = planoMateus(dados.mes, dados.hoje, t.disponivel, fl ?? 0, dados.historico, []);
   const semanaAtual = semanas.find((s) => s.atual);
 
@@ -103,10 +104,17 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
         <div className="mateus-col">
       {SECOES.map((s) => (
         <details className="panel mateus-bloco" key={s.chave} open>
-          <summary><h2>{s.titulo}</h2><b>{reais(linhas[s.chave].reduce((v, l) => v + (lerConta(l.valor) ?? 0), 0))}</b></summary>
+          <summary><h2>{s.titulo}</h2><b>{reais(linhas[s.chave].reduce((v, l) => v + (lerConta(l.valor) ?? 0), 0) + (s.chave === "outra" ? dados.complNath : 0))}</b></summary>
           <div className="table-wrap">
             <table className="editavel">
               <tbody>
+                {s.chave === "outra" && (
+                  <tr>
+                    <td>Complemento Nathalia <small>automático: total dos gastos do casal</small></td>
+                    <td className="amount">{reais(dados.complNath)}</td>
+                    <td />
+                  </tr>
+                )}
                 {linhas[s.chave].map((l) => (
                   <tr key={l.k}>
                     <td><input value={l.descricao} aria-label={s.titulo} placeholder={s.ex}

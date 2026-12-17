@@ -11,10 +11,11 @@ export type RegistroMateus = { data: string; valor: number; flash: number | null
 export type CompraPlano = { data: string; parcela: number; desconto: "semana" | "dividir" };
 export type SemanaMateus = { inicio: string; fim: string; cota: number; saldoAnterior: number; ajuste: number; saldo: number; atual: boolean };
 
-export function totaisMateus(itens: ItemMateus[], flash: number): TotaisMateus {
+// complNath = "Complemento Nathalia" (automático, fixo): soma aos complementos.
+export function totaisMateus(itens: ItemMateus[], flash: number, complNath: number): TotaisMateus {
   const soma = (s: ItemMateus["secao"]) => itens.filter((i) => i.secao === s).reduce((t, i) => t + i.valor, 0);
   // Complementos (seção "outra") somam às receitas e entram na semana como qualquer outro valor.
-  const receitas = soma("outra") + soma("receita");
+  const receitas = soma("outra") + soma("receita") + complNath;
   const despesas = soma("despesa");
   const total = receitas - despesas;
   return { receitas, despesas, total, disponivel: total + flash };
