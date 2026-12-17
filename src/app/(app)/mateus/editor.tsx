@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { lerConta, paraEditar, reais } from "@/lib/dinheiro";
 import { dataBR, mesLongo } from "@/lib/datas";
 import { planoMateus, totaisMateus, type ItemMateus, type RegistroMateus } from "@/lib/mateus/plano";
+import { SemanaHero } from "../semana-hero";
 import { excluirCompraMateus, salvarMateus } from "./acoes";
 
 export type DadosMateus = {
@@ -23,9 +24,12 @@ type Linha = { k: number; descricao: string; valor: string };
 type Secao = ItemMateus["secao"];
 const SECOES: { chave: Secao; titulo: string; novo: string; ex: string }[] = [
   { chave: "despesa", titulo: "Despesas", novo: "+ Despesa", ex: "Ex.: Aluguel" },
-  { chave: "outra", titulo: "Outras receitas", novo: "+ Receita", ex: "Ex.: Complemento" },
+  { chave: "outra", titulo: "Complementos", novo: "+ Complemento", ex: "Ex.: Pix do Danilo" },
   { chave: "receita", titulo: "Receitas", novo: "+ Receita", ex: "Ex.: Salário" },
 ];
+
+// Esconde a lista de compras do C6 (as compras continuam descontando da semana). Voltar para true para mostrar.
+const MOSTRAR_COMPRAS = false;
 
 let ultimaChave = 0;
 const k = () => ++ultimaChave;
@@ -50,6 +54,17 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
     return () => window.removeEventListener("beforeunload", aviso);
   }, [sujo]);
 
+  // A tabela de semanas desce junto com a rolagem, logo abaixo do topo fixo (cuja altura muda com a tela).
+  useEffect(() => {
+    const el = topo.current, alvo = grade.current;
+    if (!el || !alvo) return;
+    const medir = () => alvo.style.setProperty("--topo-h", `${el.offsetHeight}px`);
+    medir();
+    const o = new ResizeObserver(medir);
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
+
   function mexer(secao: Secao, f: (l: Linha[]) => Linha[]) {
     setLinhas((x) => ({ ...x, [secao]: f(x[secao]) }));
     setSujo(true);
@@ -67,6 +82,8 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
   const semanaAtual = semanas.find((s) => s.atual);
   const totalCompras = dados.compras.reduce((v, c) => v + c.valor, 0);
   const [excluindo, setExcluindo] = useState<string | null>(null);
+  const topo = useRef<HTMLDivElement>(null);
+  const grade = useRef<HTMLDivElement>(null);
 
   async function excluirCompra(id: string) {
     if (!confirm("Excluir esta compra? Ela volta para a guia Notificações.")) return;
@@ -95,7 +112,6 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
     router.push(`/mateus?mes=${m}`);
   }
 
-  const estourou = (semanaAtual ?? semanas[0]).saldo < 0;
   return (
     <div className="contas">
       <div className="actions">
@@ -112,15 +128,8 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
         </p>
       )}
 
-      <div className="mateus-topo">
-        <section className={estourou ? "semana-hero alerta" : "semana-hero"} aria-label="Semana atual">
-          <span>{estourou ? "Semana estourada" : semanaAtual ? "Disponível na semana atual" : "Cota da 1ª semana"}</span>
-          <strong>{reais((semanaAtual ?? semanas[0]).saldo)}</strong>
-          <small>
-            {semanaAtual ? `${dataBR(semanaAtual.inicio)} a ${dataBR(semanaAtual.fim)}` : mesLongo(dados.mes)}
-            {estourou && " · passou do limite e sai das próximas semanas"}
-          </small>
-        </section>
+      <div className="mateus-topo" ref={topo}>
+        <SemanaHero semana={semanaAtual ?? semanas[0]} />
         <div className="cards three">
           <div className="card"><span>Despesas</span><strong>{reais(t.despesas)}</strong></div>
           <div className="card"><span>Receitas</span><strong>{reais(t.receitas)}</strong></div>
@@ -128,7 +137,7 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
         </div>
       </div>
 
-      <div className="mateus-grid">
+      <div className="mateus-grid" ref={grade}>
         <div className="mateus-col">
       {SECOES.map((s) => (
         <section className="panel" key={s.chave}>
@@ -149,6 +158,11 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
             </table>
           </div>
           <button type="button" className="secundario" onClick={() => mexer(s.chave, (x) => [...x, { k: k(), descricao: "", valor: "" }])}>{s.novo}</button>
+          {s.chave === "outra" && (
+            <p className="muted">
+              Não entram na semana nem no total: costumam ser gastos no seu cartão que outra pessoa devolveu por Pix. Soma: <strong>{reais(t.complementos)}</strong>.
+            </p>
+          )}
         </section>
       ))}
 
@@ -188,7 +202,7 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
         </p>
       </section>
 
-      <section className="panel">
+      {MOSTRAR_COMPRAS && <section className="panel">
         <h2>Compras no C6 <small className="muted">{mesLongo(dados.mes)}</small></h2>
         {dados.compras.length === 0 ? (
           <p className="muted">Nenhuma compra. As do C6 (finais 1684 e 8695) entram pela guia Notificações e saem da semana da compra.</p>
@@ -211,11 +225,11 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
           </div>
         )}
         <p className="muted">
-          Cada compra desconta a 1ª parcela inteira da semana (o que a Nathalia devolve você lança em Outras receitas, se quiser contar).
+          Cada compra desconta a 1ª parcela inteira da semana .
           {dados.faturaFechou && " A fatura deste mês fechou: as compras novas vão para o mês seguinte, divididas pelas semanas."}
           {" "}As parcelas seguintes entram na fatura inicial do C6 dos próximos meses (digite lá).
         </p>
-      </section>
+      </section>}
         </div>
       </div>
 

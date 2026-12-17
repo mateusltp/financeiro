@@ -320,9 +320,11 @@ details.semanas .calc-rodape { margin-top: 10px; }
 .mateus-grid table.editavel td:first-child input { max-width: 230px; }
 @media (max-width: 1100px) { .mateus-grid { grid-template-columns: 1fr; } .mateus-col > .panel:last-child { margin-bottom: 20px; } }
 
-/* Topo fixo da guia Mateus: desce junto com a rolagem (barra verde grande e os três blocos embaixo). */
-.mateus-topo { position: sticky; top: 0; z-index: 5; padding: 4px 0 10px; margin: 0 0 8px; background: #f5f7fa; }
-.mateus-topo .semana-hero { margin: 8px 0 12px; }
+/* Topo fixo da guia Mateus: desce junto com a rolagem (barra verde igual à da Nathalia e os três blocos embaixo). */
+.mateus-topo { position: sticky; top: 0; z-index: 5; padding: 0 0 8px; margin: 0 0 8px; background: #f5f7fa; }
+.mateus-topo .semana-hero { margin: 0 0 12px; }
 .mateus-topo .cards { margin: 0; }
 .mateus-topo .card { margin: 0; }
-@media (max-width: 1100px) { .mateus-topo { position: static; } }
+/* Semanas: a coluna da direita desce com a rolagem, logo abaixo do topo (--topo-h é medido pelo editor). */
+.mateus-grid > .mateus-col:last-child { position: sticky; top: calc(var(--topo-h, 340px) + 8px); }
+@media (max-width: 1100px) { .mateus-topo { position: static; } .mateus-grid > .mateus-col:last-child { position: static; } }
