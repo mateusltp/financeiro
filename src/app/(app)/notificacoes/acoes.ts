@@ -14,7 +14,9 @@ type Resposta = { ok: true; lancados: number; descartados: number } | { ok: fals
 // e, se dividido, lança nos gastos do casal do mês seguinte ao da fatura (a metade do Mateus volta na semana).
 // Cartão do Mateus (não mexe na fatura): gastos do casal do mês seguinte ao da compra; dividido = a metade dela sai
 // da semana, só Nathalia = ela paga 100% (cartao_mateus).
-// "Só Mateus" não faz nada: só tira da lista, como o ✕. Cada compra guarda o que foi lançado (vincular_notificacao):
+// Cartão do Mateus (C6) também desconta a 1ª parcela, inteira, da semana da compra na guia Mateus (ou divide pelas semanas
+// do mês seguinte, se a fatura fechou); o que a Nathalia paga de volta entra pelas contas de casa da guia Mateus.
+// "Só Mateus" só desconta da semana dele (não vai para os gastos do casal). Cada compra guarda o que foi lançado (vincular_notificacao):
 // excluir o gasto na guia Nathalia devolve a compra para a lista.
 export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta> {
   if (!decisoes.length) return { ok: false, mensagem: "Nada para gravar." };
@@ -31,7 +33,7 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
     return [{ id: n.id as string, cartao: n.cartao as "mateus" | "nathalia", data: String(n.data), descricao: n.descricao as string,
       valor: Number(n.valor), destino: d.destino, parcelas: parcelas >= 1 && parcelas <= 12 ? parcelas : 0 }];
   });
-  const ruim = itens.find((n) => n.destino !== "mateus" && (!n.parcelas || n.valor < n.parcelas));
+  const ruim = itens.find((n) => !n.parcelas || n.valor < n.parcelas);
   if (ruim) return { ok: false, mensagem: `"${ruim.descricao}": parcelas inválidas para ${ruim.valor} centavos. Nada foi gravado.` };
 
   const hoje = hojeSP();
@@ -49,12 +51,6 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
   };
 
   for (const n of itens) {
-    if (n.destino === "mateus") {
-      const r = await supabase.rpc("resolver_notificacoes", { p_ids: [n.id] });
-      if (r.error) return falha(r.error.message);
-      total.descartados++; feitas.push(n.id);
-      continue;
-    }
     let gasto: string | null = null;
     let casal: string | null = null;
 
@@ -80,12 +76,24 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
         if (ligado.error) console.error("Ligar gasto ao lançamento do casal:", ligado.error);
       }
     } else {
-      const l = await supabase.rpc("lancar_gasto_casal", {
-        p_mes: somarMeses(n.data.slice(0, 7), 1), p_secao: n.destino === "dividido" ? "compras" : "cartao_mateus",
-        p_descricao: n.descricao, p_total: n.valor, p_parcelas: n.parcelas,
+      if (n.destino !== "mateus") {
+        const l = await supabase.rpc("lancar_gasto_casal", {
+          p_mes: somarMeses(n.data.slice(0, 7), 1), p_secao: n.destino === "dividido" ? "compras" : "cartao_mateus",
+          p_descricao: n.descricao, p_total: n.valor, p_parcelas: n.parcelas,
+        });
+        if (l.error) return falha(`"${n.descricao}": ${l.error.message}`);
+        casal = l.data as string;
+      }
+      // 1ª parcela inteira na semana do Mateus (a mesma conta do banco: total - parcela cheia * (parcelas - 1)).
+      const primeira = n.valor - Math.floor(n.valor / n.parcelas) * (n.parcelas - 1);
+      const c = await supabase.rpc("registrar_compra_mateus", {
+        p_notificacao: n.id, p_mes: aberta.mes, p_data: n.data, p_descricao: n.descricao, p_valor: primeira,
+        p_desconto: descontoDaFatura(aberta.mes, hoje),
       });
-      if (l.error) return falha(`"${n.descricao}": ${l.error.message}`);
-      casal = l.data as string;
+      if (c.error) {
+        if (casal) await supabase.rpc("excluir_gasto_casal", { p_lancamento: casal });
+        return falha(`"${n.descricao}": ${c.error.message}`);
+      }
     }
 
     const v = await supabase.rpc("vincular_notificacao", { p_id: n.id, p_gasto: gasto, p_lancamento: casal, p_parcelas: n.parcelas });

@@ -312,3 +312,10 @@ details.semanas .calc-rodape { margin-top: 10px; }
 .notif-gravar { width: 100%; margin-top: 4px; }
 
 .panel table tr.atual td { background: #f1faf6; font-weight: 650; }
+
+/* Guia Mateus (só no computador): despesas à esquerda, semanas e compras à direita. */
+.mateus-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.mateus-col { min-width: 0; }
+.mateus-col > .panel:last-child { margin-bottom: 0; }
+.mateus-grid table.editavel td:first-child input { max-width: 230px; }
+@media (max-width: 1100px) { .mateus-grid { grid-template-columns: 1fr; } .mateus-col > .panel:last-child { margin-bottom: 20px; } }
