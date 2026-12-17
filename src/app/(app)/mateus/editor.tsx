@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { lerConta, paraEditar, reais } from "@/lib/dinheiro";
 import { dataBR, mesLongo } from "@/lib/datas";
@@ -54,17 +54,6 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
     return () => window.removeEventListener("beforeunload", aviso);
   }, [sujo]);
 
-  // A tabela de semanas desce junto com a rolagem, logo abaixo do topo fixo (cuja altura muda com a tela).
-  useEffect(() => {
-    const el = topo.current, alvo = grade.current;
-    if (!el || !alvo) return;
-    const medir = () => alvo.style.setProperty("--topo-h", `${el.offsetHeight}px`);
-    medir();
-    const o = new ResizeObserver(medir);
-    o.observe(el);
-    return () => o.disconnect();
-  }, []);
-
   function mexer(secao: Secao, f: (l: Linha[]) => Linha[]) {
     setLinhas((x) => ({ ...x, [secao]: f(x[secao]) }));
     setSujo(true);
@@ -82,8 +71,6 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
   const semanaAtual = semanas.find((s) => s.atual);
   const totalCompras = dados.compras.reduce((v, c) => v + c.valor, 0);
   const [excluindo, setExcluindo] = useState<string | null>(null);
-  const topo = useRef<HTMLDivElement>(null);
-  const grade = useRef<HTMLDivElement>(null);
 
   async function excluirCompra(id: string) {
     if (!confirm("Excluir esta compra? Ela volta para a guia Notificações.")) return;
@@ -128,16 +115,7 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
         </p>
       )}
 
-      <div className="mateus-topo" ref={topo}>
-        <SemanaHero semana={semanaAtual ?? semanas[0]} />
-        <div className="cards three">
-          <div className="card"><span>Despesas</span><strong>{reais(t.despesas)}</strong></div>
-          <div className="card"><span>Receitas</span><strong>{reais(t.receitas)}</strong></div>
-          <div className={t.total < 0 ? "card alerta" : "card"}><span>Total</span><strong>{reais(t.total)}</strong><small>receitas − despesas</small></div>
-        </div>
-      </div>
-
-      <div className="mateus-grid" ref={grade}>
+      <div className="mateus-grid">
         <div className="mateus-col">
       {SECOES.map((s) => (
         <section className="panel" key={s.chave}>
@@ -158,11 +136,6 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
             </table>
           </div>
           <button type="button" className="secundario" onClick={() => mexer(s.chave, (x) => [...x, { k: k(), descricao: "", valor: "" }])}>{s.novo}</button>
-          {s.chave === "outra" && (
-            <p className="muted">
-              Não entram na semana nem no total: costumam ser gastos no seu cartão que outra pessoa devolveu por Pix. Soma: <strong>{reais(t.complementos)}</strong>.
-            </p>
-          )}
         </section>
       ))}
 
@@ -176,6 +149,12 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
 
         </div>
         <div className="mateus-col">
+          <SemanaHero semana={semanaAtual ?? semanas[0]} />
+          <div className="cards three">
+            <div className="card"><span>Despesas</span><strong>{reais(t.despesas)}</strong></div>
+            <div className="card"><span>Receitas</span><strong>{reais(t.receitas)}</strong></div>
+            <div className={t.total < 0 ? "card alerta" : "card"}><span>Total</span><strong>{reais(t.total)}</strong><small>receitas − despesas</small></div>
+          </div>
       <section className="panel">
         <h2>Semanas</h2>
         <div className="table-wrap">

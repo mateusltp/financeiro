@@ -6,18 +6,18 @@
 import { segundasDoMes, somarDias } from "@/lib/datas";
 
 export type ItemMateus = { secao: "despesa" | "outra" | "receita"; descricao: string; valor: number };
-export type TotaisMateus = { receitas: number; despesas: number; complementos: number; total: number; disponivel: number };
+export type TotaisMateus = { receitas: number; despesas: number; total: number; disponivel: number };
 export type RegistroMateus = { data: string; valor: number; flash: number | null };
 export type CompraPlano = { data: string; parcela: number; desconto: "semana" | "dividir" };
 export type SemanaMateus = { inicio: string; fim: string; cota: number; saldoAnterior: number; ajuste: number; saldo: number; atual: boolean };
 
 export function totaisMateus(itens: ItemMateus[], flash: number): TotaisMateus {
   const soma = (s: ItemMateus["secao"]) => itens.filter((i) => i.secao === s).reduce((t, i) => t + i.valor, 0);
-  // Complementos (seção "outra"): gastos no cartão do Mateus que outra pessoa devolveu por Pix. Não entram na semana.
-  const receitas = soma("receita");
+  // Complementos (seção "outra") somam às receitas e entram na semana como qualquer outro valor.
+  const receitas = soma("outra") + soma("receita");
   const despesas = soma("despesa");
   const total = receitas - despesas;
-  return { receitas, despesas, complementos: soma("outra"), total, disponivel: total + flash };
+  return { receitas, despesas, total, disponivel: total + flash };
 }
 
 export function planoMateus(mes: string, hoje: string, disponivel: number, flash: number, historico: RegistroMateus[], compras: CompraPlano[]):
