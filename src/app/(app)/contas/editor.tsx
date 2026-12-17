@@ -176,29 +176,6 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
         </div>
       </section>}
 
-      {ver("resumo") && <section className="panel">
-        <h2>Resumo do mês da Nathalia <small className="muted">{mesLongo(dados.resumo.mes)}</small></h2>
-        <p className="muted">
-          A base do orçamento dela: salário − guardado − fatura inicial − casa e compras conjuntas, dividido pelas semanas.
-          {dados.resumo.copiadoDe && ` Comecei com o salário e o guardado de ${mesLongo(dados.resumo.copiadoDe)}; confira.`}
-        </p>
-        <div className="fields">
-          <label>Salário <Valor valor={salario} onChange={mResumo(setSalario)} formatar={reais} /></label>
-          <label>Guardado <Valor valor={guardado} onChange={mResumo(setGuardado)} formatar={reais} /></label>
-          <label>
-            Fatura inicial{" "}
-            {dados.resumo.faturaEditavel ? <Valor valor={faturaR} onChange={mResumo(setFaturaR)} formatar={reais} />
-              : <strong>{reais(dados.fatura)}</strong>}
-          </label>
-          <p className="muted">
-            {dados.resumo.faturaEditavel
-              ? "Valor da fatura no começo do mês. Depois que o mês começa, ela muda pelo botão Atualizar da guia Nathalia."
-              : "O mês já começou: a fatura muda pelo botão Atualizar da guia Nathalia, que guarda o histórico."}
-            {" "}Casa + compras conjuntas vêm destas contas: <strong>{reais(pix - (faturaPix ?? 0))}</strong>.
-          </p>
-        </div>
-      </section>}
-
       {ver("casa") && <section className="panel">
         <h2>Despesas da casa</h2>
         <div className="table-wrap">
@@ -322,6 +299,29 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
         </div>
         <button type="button" className="secundario" onClick={() => mExt((l) => [...l, { k: k(), rotulo: "", valor: "" }])}>+ Extra</button>
         <p className="muted">Despesas de casa + compras conjuntas da Nathalia = Pix − Cartão = <strong>{reais(pix - (faturaPix ?? 0))}</strong>.</p>
+      </section>}
+
+      {ver("resumo") && <section className="panel">
+        <h2>Resumo do mês da Nathalia <small className="muted">{mesLongo(dados.resumo.mes)}</small></h2>
+        <p className="muted">
+          A base do orçamento dela: salário − guardado − fatura inicial − casa e compras conjuntas, dividido pelas semanas.
+          {dados.resumo.copiadoDe && ` Comecei com o salário e o guardado de ${mesLongo(dados.resumo.copiadoDe)}; confira.`}
+        </p>
+        <div className="fields">
+          <label>Salário <Valor valor={salario} onChange={mResumo(setSalario)} formatar={reais} /></label>
+          <label>Guardado <Valor valor={guardado} onChange={mResumo(setGuardado)} formatar={reais} /></label>
+          <label>
+            Fatura inicial{" "}
+            {dados.resumo.faturaEditavel ? <Valor valor={faturaR} onChange={mResumo(setFaturaR)} formatar={reais} />
+              : <strong>{reais(dados.fatura)}</strong>}
+          </label>
+          <p className="muted">
+            {dados.resumo.faturaEditavel
+              ? "Valor da fatura no começo do mês. Depois que o mês começa, ela muda pelo botão Atualizar da guia Nathalia."
+              : "O mês já começou: a fatura muda pelo botão Atualizar da guia Nathalia, que guarda o histórico."}
+            {" "}Casa + compras conjuntas vêm destas contas: <strong>{reais(pix - (faturaPix ?? 0))}</strong>.
+          </p>
+        </div>
       </section>}
 
       <div className="barra-salvar">
