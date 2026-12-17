@@ -24,7 +24,7 @@ export default function MateusPage({ searchParams }: PageProps<"/mateus">) {
 }
 
 // Despesas padrão: aparecem sempre, nesta ordem, no começo da lista (sem valor, se o mês ainda não tem).
-const DESPESAS_PADRAO = ["C6", "C6 Nildo", "C6 Miguel", "Nubank", "XP"];
+const DESPESAS_PADRAO = ["C6", "Nubank", "XP"];
 
 // Modelo do primeiro mês, sem valores.
 const MODELO: ItemMateus[] = [
