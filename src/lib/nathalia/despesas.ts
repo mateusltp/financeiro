@@ -8,7 +8,6 @@
 //   + extras do Consolidado (Iphone, Viagem 1/6, C6...), menos a linha "Gastos AAAA", que já são as compras.
 // Quando a planilha muda (sincronização ou upload), o valor muda junto e as semanas se reequilibram.
 // Sem o bloco na planilha, vale o despesas_casa digitado no resumo_mes.
-import { registrarMateus } from "@/lib/mateus/registrar";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { somarMeses } from "@/lib/datas";
 import { secoesGastosCasal, type ItemGastos } from "@/lib/casa/gastos-casal";
@@ -64,7 +63,6 @@ export async function registrarDespesas(supabase: SupabaseClient, hoje: string):
   for (const mes of [mesAtual, somarMeses(mesAtual, 1)]) {
     const atual = await despesasDoMes(supabase, mes);
     if (atual === null) continue;
-    await registrarMateus(supabase, mes, atual.valor, hoje);
     const { data: ultimo, error } = await supabase.from("despesas_historico").select("valor, credito_cartao")
       .eq("mes", mes).order("id", { ascending: false }).limit(1).maybeSingle();
     if (error) throw new Error(`Histórico de despesas: ${error.message}`);

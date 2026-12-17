@@ -1,6 +1,6 @@
 // Semanas da guia Mateus, no mesmo jeito da Nathalia (src/lib/nathalia/plano.ts):
 // disponível do mês = receitas - despesas + flash, dividido pelas segundas-feiras do mês. Vale o valor do início do mês;
-// uma mudança depois (outro campo, o que a Nathalia paga) é repartida entre a semana em que aconteceu e as que faltam.
+// uma mudança depois em qualquer campo é repartida entre a semana em que aconteceu e as que faltam.
 // As compras no cartão (C6) saem da semana em que foram feitas, ou são divididas pelas semanas do mês se a fatura fechou.
 import { segundasDoMes, somarDias } from "@/lib/datas";
 
@@ -10,10 +10,9 @@ export type RegistroMateus = { data: string; valor: number };
 export type CompraPlano = { data: string; parcela: number; desconto: "semana" | "dividir" };
 export type SemanaMateus = { inicio: string; fim: string; cota: number; saldoAnterior: number; ajuste: number; saldo: number; atual: boolean };
 
-// natReceber = "Contas de casa (Nath)": entra nas receitas.
-export function totaisMateus(itens: ItemMateus[], natReceber: number, flash: number): TotaisMateus {
+export function totaisMateus(itens: ItemMateus[], flash: number): TotaisMateus {
   const soma = (s: ItemMateus["secao"]) => itens.filter((i) => i.secao === s).reduce((t, i) => t + i.valor, 0);
-  const receitas = soma("outra") + soma("receita") + natReceber;
+  const receitas = soma("outra") + soma("receita");
   const despesas = soma("despesa");
   const total = receitas - despesas;
   return { receitas, despesas, total, disponivel: total + flash };

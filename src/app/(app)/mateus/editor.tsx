@@ -13,8 +13,6 @@ export type DadosMateus = {
   copiadoDe: string | null;
   flash: number;
   itens: ItemMateus[];
-  nath: number | null;
-  nathDetalhe: { casa: number; compras: number; extras: number } | null;
   hoje: string;
   historico: RegistroMateus[];
   compras: { id: string; data: string; descricao: string; valor: number; desconto: "semana" | "dividir" }[];
@@ -63,7 +61,7 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
     .map((l) => ({ secao: s.chave, descricao: l.descricao.trim(), valor: lerConta(l.valor) ?? 0 })));
   const fl = lerConta(flash);
   const invalidos = [flash, ...SECOES.flatMap((s) => linhas[s.chave].map((l) => l.valor))].filter((v) => lerConta(v) === null).length;
-  const t = totaisMateus(itens, dados.nath ?? 0, fl ?? 0);
+  const t = totaisMateus(itens, fl ?? 0);
   const { semanas } = planoMateus(dados.mes, dados.hoje, t.disponivel, dados.historico,
     dados.compras.map((c) => ({ data: c.data, parcela: c.valor, desconto: c.desconto })));
   const semanaAtual = semanas.find((s) => s.atual);
@@ -114,18 +112,17 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
         </p>
       )}
 
-      <section className={estourou ? "semana-hero alerta" : "semana-hero"} aria-label="Cota da semana">
-        <span>{estourou ? "Semana estourada" : semanaAtual ? "Disponível na semana atual" : "Cota da 1ª semana"}</span>
-        <strong>{reais((semanaAtual ?? semanas[0]).saldo)}</strong>
-        <small>
-          {semanaAtual ? `${dataBR(semanaAtual.inicio)} a ${dataBR(semanaAtual.fim)} · ` : ""}
-          {mesLongo(dados.mes)}: {semanas.length} semanas{estourou ? " · o que passou sai das próximas semanas" : ""}
-        </small>
-      </section>
-
-      <div className="cards three">
-        <div className="card"><span>Receitas</span><strong>{reais(t.receitas)}</strong></div>
+      <div className="mateus-topo">
+        <section className={estourou ? "semana-hero alerta" : "semana-hero"} aria-label="Semana atual">
+          <span>{estourou ? "Semana estourada" : semanaAtual ? "Disponível na semana atual" : "Cota da 1ª semana"}</span>
+          <strong>{reais((semanaAtual ?? semanas[0]).saldo)}</strong>
+          <small>
+            {semanaAtual ? `${dataBR(semanaAtual.inicio)} a ${dataBR(semanaAtual.fim)}` : mesLongo(dados.mes)}
+            {estourou && " · passou do limite"}
+          </small>
+        </section>
         <div className="card"><span>Despesas</span><strong>{reais(t.despesas)}</strong></div>
+        <div className="card"><span>Receitas</span><strong>{reais(t.receitas)}</strong></div>
         <div className={t.total < 0 ? "card alerta" : "card"}><span>Total</span><strong>{reais(t.total)}</strong><small>receitas − despesas</small></div>
       </div>
 
@@ -137,13 +134,6 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
           <div className="table-wrap">
             <table className="editavel">
               <tbody>
-                {s.chave === "outra" && (
-                  <tr>
-                    <td>Contas de casa (Nath) <small>automático, da guia Nathalia</small></td>
-                    <td className="amount">{dados.nath === null ? "--" : reais(dados.nath)}</td>
-                    <td />
-                  </tr>
-                )}
                 {linhas[s.chave].map((l) => (
                   <tr key={l.k}>
                     <td><input value={l.descricao} aria-label={s.titulo} placeholder={s.ex}
@@ -157,13 +147,6 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
             </table>
           </div>
           <button type="button" className="secundario" onClick={() => mexer(s.chave, (x) => [...x, { k: k(), descricao: "", valor: "" }])}>{s.novo}</button>
-          {s.chave === "outra" && dados.nathDetalhe && (
-            <p className="muted">
-              Contas de casa (Nath) = o que a Nathalia paga em {mesLongo(dados.mes)}: casa {reais(dados.nathDetalhe.casa)} + gastos do casal {reais(dados.nathDetalhe.compras)}
-              {dados.nathDetalhe.extras ? ` + extras ${reais(dados.nathDetalhe.extras)}` : ""}.
-            </p>
-          )}
-          {s.chave === "outra" && dados.nath === null && <p className="muted">Ainda não há contas da casa lançadas para este mês (tela Contas).</p>}
         </section>
       ))}
 
@@ -198,8 +181,8 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
           </table>
         </div>
         <p className="muted">
-          Disponível no mês (receitas − despesas + flash) dividido pelas semanas, valor do início do mês. Mudança depois, em qualquer campo
-          ou no que a Nathalia paga, sai só da semana em que aconteceu e das que faltam.
+          Disponível no mês (receitas − despesas + flash) dividido pelas semanas, valor do início do mês. Mudança depois, em qualquer campo,
+          sai só da semana em que aconteceu e das que faltam.
         </p>
       </section>
 
@@ -226,7 +209,7 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
           </div>
         )}
         <p className="muted">
-          Cada compra desconta a 1ª parcela inteira da semana; o que a Nathalia paga de volta (dividida ou só dela) entra em Contas de casa (Nath).
+          Cada compra desconta a 1ª parcela inteira da semana (o que a Nathalia devolve você lança em Outras receitas, se quiser contar).
           {dados.faturaFechou && " A fatura deste mês fechou: as compras novas vão para o mês seguinte, divididas pelas semanas."}
           {" "}As parcelas seguintes entram na fatura inicial do C6 dos próximos meses (digite lá).
         </p>

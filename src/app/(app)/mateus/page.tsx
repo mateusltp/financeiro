@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, mesLongo, somarMeses } from "@/lib/datas";
-import { despesasDaPlanilha, despesasDoMes } from "@/lib/nathalia/despesas";
 import type { ItemMateus } from "@/lib/mateus/plano";
 import { EditorMateus, type DadosMateus } from "./editor";
 
@@ -51,11 +50,9 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/mateus">["sear
   // Mês novo começa com o último mês salvo antes dele (mesmos itens e valores); sem nenhum, com o modelo.
   const existe = salvos.includes(mes);
   const base = existe ? mes : [...salvos].reverse().find((m) => m < mes) ?? null;
-  const [mesQ, itensQ, nath, detalhe, histQ, comprasQ, fechadaQ] = await Promise.all([
+  const [mesQ, itensQ, histQ, comprasQ, fechadaQ] = await Promise.all([
     supabase.from("mateus_mes").select("flash").eq("mes", base ?? "").maybeSingle(),
     supabase.from("mateus_item").select("secao, descricao, valor").eq("mes", base ?? "").order("secao").order("ordem"),
-    despesasDoMes(supabase, mes),
-    despesasDaPlanilha(supabase, mes),
     supabase.from("mateus_historico").select("data, disponivel").eq("mes", mes).order("data").order("criado_em"),
     supabase.from("mateus_compra").select("id, data, descricao, valor, desconto").eq("mes", mes).order("data").order("criado_em"),
     supabase.from("fatura_fechada").select("mes").eq("mes", atual).maybeSingle(),
@@ -70,9 +67,6 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/mateus">["sear
     mes, existe, copiadoDe: existe || !base ? null : base,
     flash: Number(mesQ.data?.flash ?? 0),
     itens,
-    // "Contas de casa (Nath)": o que a Nathalia paga neste mês (guia Nathalia), sem o crédito das compras no cartão.
-    nath: nath?.valor ?? null,
-    nathDetalhe: detalhe ? { casa: detalhe.casa, compras: detalhe.compras, extras: detalhe.extras } : null,
     hoje,
     historico: (histQ.data ?? []).map((h) => ({ data: String(h.data), valor: Number(h.disponivel) })),
     compras: (comprasQ.data ?? []).map((c) => ({ id: c.id as string, data: String(c.data), descricao: c.descricao as string,
