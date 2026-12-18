@@ -38,7 +38,7 @@ export async function despesasDaPlanilha(supabase: SupabaseClient, mes: string):
     ? secoesGastosCasal(gastosMesQ.data.formato as "secoes" | "antigo", (itensQ.data ?? []) as ItemGastos[])
     : null;
   const compras = secoes?.total ?? 0;
-  const doChat = gastosMesQ.data?.formato === "secoes" ? (itensQ.data ?? []).filter((i) => i.origem === "chat" || i.origem === "print") : [];
+  const doChat = gastosMesQ.data?.formato === "secoes" ? (itensQ.data ?? []).filter((i) => i.origem === "chat" || i.origem === "print" || i.origem === "notificacao") : [];
   const chatCartaoMateus = doChat.reduce((t, i) =>
     t + (i.secao === "compras" ? Math.round(Number(i.valor) / 2) : i.secao === "cartao_mateus" ? Number(i.valor) : 0), 0);
   const creditoCartao = -(secoes?.secoes.find((s) => s.chave === "cartaoNathalia")?.subtotal ?? 0) - chatCartaoMateus;

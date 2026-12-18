@@ -63,13 +63,14 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
       if (n.destino === "dividido") {
         const l = await supabase.rpc("lancar_gasto_casal", {
           p_mes: somarMeses(aberta.mes, 1), p_secao: "cartao_nathalia", p_descricao: n.descricao, p_total: n.valor, p_parcelas: n.parcelas,
+          p_origem: "notificacao", p_data: n.data,
         });
         if (l.error) return falha(`"${n.descricao}": ${l.error.message}`);
         casal = l.data as string;
       }
       const f = await supabase.rpc("lancar_gasto_cartao", {
         p_mes: aberta.mes, p_descricao: n.descricao, p_total: n.valor, p_parcelas: n.parcelas,
-        p_desconto: descontoDaFatura(aberta.mes, hoje), p_origem: "chat",
+        p_desconto: descontoDaFatura(aberta.mes, hoje), p_origem: "notificacao", p_data: n.data,
       });
       if (f.error) {
         if (casal) await supabase.rpc("excluir_gasto_casal", { p_lancamento: casal });
@@ -83,7 +84,7 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
     } else {
       const l = await supabase.rpc("lancar_gasto_casal", {
         p_mes: somarMeses(n.data.slice(0, 7), 1), p_secao: n.destino === "dividido" ? "compras" : "cartao_mateus",
-        p_descricao: n.descricao, p_total: n.valor, p_parcelas: n.parcelas,
+        p_descricao: n.descricao, p_total: n.valor, p_parcelas: n.parcelas, p_origem: "notificacao", p_data: n.data,
       });
       if (l.error) return falha(`"${n.descricao}": ${l.error.message}`);
       casal = l.data as string;

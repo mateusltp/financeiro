@@ -7,7 +7,9 @@ import { excluirGastoCartao, excluirGastoCasal } from "./acoes";
 
 export type Gasto = {
   id: string;
-  data: string;
+  data: string; // dia em que foi salvo (decide a semana do desconto)
+  data_compra?: string | null; // data da compra, só para mostrar (notificações)
+  origem?: string;
   descricao: string;
   total: number;
   parcelas: number;
@@ -18,7 +20,7 @@ export type Gasto = {
 // Lançado pelo chat no cartão do Mateus, ou pelo print (1ª parcela, nas contas do mês seguinte). Não entra na fatura dela.
 export type GastoCasal = {
   lancamento: string; data: string; descricao: string; valor: number;
-  secao: "compras" | "cartao_mateus" | "cartao_nathalia"; origem: "chat" | "print";
+  secao: "compras" | "cartao_mateus" | "cartao_nathalia"; origem: "chat" | "print" | "notificacao";
 };
 
 type Msg = { texto: string; erro?: boolean };
@@ -78,7 +80,7 @@ export function GastosCartao({ gastos, doCasal = [] }: { gastos: Gasto[]; doCasa
   // Uma lista só, da data mais recente para a mais antiga (no mesmo dia, o lançado por último primeiro).
   const linhas = [
     ...visiveis.map((g) => ({
-      data: g.data, el: (
+      data: g.data_compra ?? g.data, el: (
         <LinhaGasto key={g.id} gasto={g}
           onExcluir={() => excluir(g.id, `"${g.descricao}" excluído: saiu da fatura atual.`, () => excluirGastoCartao(g.id))} />
       ),
@@ -131,7 +133,7 @@ function LinhaCasal({ gasto, onExcluir }: { gasto: GastoCasal; onExcluir: () => 
       <td>{gasto.data.split("-").reverse().join("/")}</td>
       <td>
         {gasto.descricao}{" "}
-        <span className="selo selo-desktop">{gasto.origem} · cartão {dela ? "da Nathalia" : "do Mateus"} · {dividido ? "dividido" : "só seu"}</span>
+        <span className="selo selo-desktop">{gasto.origem === "notificacao" ? "notificação" : gasto.origem} · cartão {dela ? "da Nathalia" : "do Mateus"} · {dividido ? "dividido" : "só seu"}</span>
       </td>
       <td>{parcela ? `${parcela[1]}/${parcela[2]}` : "À vista"}</td>
       <td>{dela ? "Metade volta" : "Na semana"}</td>
@@ -149,8 +151,11 @@ function LinhaCasal({ gasto, onExcluir }: { gasto: GastoCasal; onExcluir: () => 
 function LinhaGasto({ gasto, onExcluir }: { gasto: Gasto; onExcluir: () => void }) {
   return (
     <tr>
-      <td>{gasto.data.split("-").reverse().join("/")}</td>
-      <td>{gasto.descricao}</td>
+      <td>{(gasto.data_compra ?? gasto.data).split("-").reverse().join("/")}</td>
+      <td>
+        {gasto.descricao}
+        {gasto.origem === "notificacao" && <>{" "}<span className="selo">notificação</span></>}
+      </td>
       <td>
         {gasto.parcelas > 1 ? (
           <div className="progress" aria-label={`Parcela 1 de ${gasto.parcelas}`}>

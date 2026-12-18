@@ -33,14 +33,14 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas, histDespesasQ, casalQ, printQ, pendentesQ, fechadaQ] = await Promise.all([
     supabase.from("resumo_mes").select("salario, guardado, fatura_atual, despesas_casa").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_atual_historico").select("data, valor_novo, gasto, origem").eq("mes", mes).order("id"),
-    supabase.from("gasto_cartao").select("id, data, descricao, total, parcelas, parcela, desconto").eq("mes", mes).order("criado_em"),
+    supabase.from("gasto_cartao").select("id, data, data_compra, origem, descricao, total, parcelas, parcela, desconto").eq("mes", mes).order("criado_em"),
     supabase.from("fatura").select("mes").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_item").select("tipo, titular, parcela, valor").eq("mes", mes),
     despesasDaPlanilha(supabase, mes),
     supabase.from("despesas_historico").select("data, valor, credito_cartao").eq("mes", mes).order("id"),
     // Lançados pelo chat ou pelo print nas contas do mês seguinte (a 1ª parcela está lá).
     supabase.from("gastos_casal_item").select("lancamento, data, descricao, valor, secao, origem")
-      .eq("mes", mesContas).in("origem", ["chat", "print"]).order("data"),
+      .eq("mes", mesContas).in("origem", ["chat", "print", "notificacao"]).order("data"),
     supabase.from("print_compra").select("lancamento").eq("mes", mesContas).not("lancamento", "is", null),
     // Compras do cartão da Nathalia que chegaram pelas notificações e ainda não foram gravadas (aviso no Atualizar).
     supabase.from("notificacao_compra").select("id", { count: "exact", head: true }).eq("situacao", "pendente").eq("cartao", "nathalia"),
