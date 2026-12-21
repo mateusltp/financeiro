@@ -257,7 +257,7 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
                         <td>
                           <input value={g.descricao} aria-label="Gasto" placeholder="Ex.: Presente"
                             onChange={(e) => mGastos((l) => l.map((x) => (x.k === g.k ? { ...x, descricao: e.target.value } : x)))} />
-                          {(g.origem === "chat" || g.origem === "notificacao") && <small className="selo">{g.origem === "chat" ? "chat" : "notificação"}{g.data ? ` · ${g.data.slice(8, 10)}/${g.data.slice(5, 7)}` : ""}</small>}
+                          {g.origem === "chat" && <small className="selo">chat{g.data ? ` · ${g.data.slice(8, 10)}/${g.data.slice(5, 7)}` : ""}</small>}
                         </td>
                         <td className="amount"><Valor valor={g.valor} onChange={(v) => mGastos((l) => l.map((x) => (x.k === g.k ? { ...x, valor: v } : x)))} /></td>
                         <td><Remover onClick={() => tirar(mGastos, gastos, g, "Gasto removido.")} /></td>

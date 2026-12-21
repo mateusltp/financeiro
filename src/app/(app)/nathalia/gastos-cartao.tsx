@@ -9,7 +9,7 @@ export type Gasto = {
   id: string;
   data: string; // dia em que foi salvo (decide a semana do desconto)
   data_compra?: string | null; // data da compra, só para mostrar (notificações)
-  origem?: string;
+  lancamento_casal?: string | null; // preenchido = a compra foi dividida (também está nos gastos do casal)
   descricao: string;
   total: number;
   parcelas: number;
@@ -133,7 +133,7 @@ function LinhaCasal({ gasto, onExcluir }: { gasto: GastoCasal; onExcluir: () => 
       <td>{gasto.data.split("-").reverse().join("/")}</td>
       <td>
         {gasto.descricao}{" "}
-        <span className="selo selo-desktop">{gasto.origem === "notificacao" ? "notificação" : gasto.origem} · cartão {dela ? "da Nathalia" : "do Mateus"} · {dividido ? "dividido" : "só seu"}</span>
+        <span className="selo">cartão {dela ? "da Nathalia · dividido" : "do Mateus"}</span>
       </td>
       <td>{parcela ? `${parcela[1]}/${parcela[2]}` : "À vista"}</td>
       <td>{dela ? "Metade volta" : "Na semana"}</td>
@@ -154,7 +154,7 @@ function LinhaGasto({ gasto, onExcluir }: { gasto: Gasto; onExcluir: () => void 
       <td>{(gasto.data_compra ?? gasto.data).split("-").reverse().join("/")}</td>
       <td>
         {gasto.descricao}
-        {gasto.origem === "notificacao" && <>{" "}<span className="selo">notificação</span></>}
+        {" "}<span className="selo">cartão da Nathalia{gasto.lancamento_casal ? " · dividido" : ""}</span>
       </td>
       <td>
         {gasto.parcelas > 1 ? (

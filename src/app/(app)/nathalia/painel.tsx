@@ -33,7 +33,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas, histDespesasQ, casalQ, printQ, pendentesQ, fechadaQ] = await Promise.all([
     supabase.from("resumo_mes").select("salario, guardado, fatura_atual, despesas_casa").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_atual_historico").select("data, valor_novo, gasto, origem").eq("mes", mes).order("id"),
-    supabase.from("gasto_cartao").select("id, data, data_compra, origem, descricao, total, parcelas, parcela, desconto").eq("mes", mes).order("criado_em"),
+    supabase.from("gasto_cartao").select("id, data, data_compra, lancamento_casal, descricao, total, parcelas, parcela, desconto").eq("mes", mes).order("criado_em"),
     supabase.from("fatura").select("mes").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_item").select("tipo, titular, parcela, valor").eq("mes", mes),
     despesasDaPlanilha(supabase, mes),
