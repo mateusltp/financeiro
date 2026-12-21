@@ -29,8 +29,8 @@ export async function registrarMateus(supabase: SupabaseClient, mes: string, hoj
     if (mesQ.error || itensQ.error || !mesQ.data) return;
     const itens = (itensQ.data ?? []).map((i) => ({ secao: i.secao, descricao: i.descricao, valor: Number(i.valor) })) as ItemMateus[];
     const flash = Number(mesQ.data.flash);
-    const { disponivel } = totaisMateus(itens, flash, await complementoNathalia(supabase, mes));
-    const r = await supabase.rpc("registrar_disponivel_mateus", { p_mes: mes, p_disponivel: disponivel, p_flash: flash, p_hoje: hoje });
+    const { disponivel, salarios } = totaisMateus(itens, flash, await complementoNathalia(supabase, mes));
+    const r = await supabase.rpc("registrar_disponivel_mateus", { p_mes: mes, p_disponivel: disponivel, p_flash: flash, p_receitas: salarios, p_hoje: hoje });
     if (r.error) console.error("Registrar disponível do Mateus:", r.error.message);
   } catch (e) {
     console.error("Registrar disponível do Mateus:", e);

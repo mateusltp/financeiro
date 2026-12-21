@@ -57,7 +57,7 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/mateus">["sear
   const [mesQ, itensQ, histQ, complNath] = await Promise.all([
     supabase.from("mateus_mes").select("flash").eq("mes", base ?? "").maybeSingle(),
     supabase.from("mateus_item").select("secao, descricao, valor").eq("mes", base ?? "").order("secao").order("ordem"),
-    supabase.from("mateus_historico").select("data, disponivel, flash").eq("mes", mes).order("data").order("criado_em"),
+    supabase.from("mateus_historico").select("data, disponivel, flash, receitas").eq("mes", mes).order("data").order("criado_em"),
     complementoNathalia(supabase, mes).catch(() => null),
   ]);
   const erro = mesQ.error ?? itensQ.error ?? histQ.error;
@@ -83,7 +83,7 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/mateus">["sear
     itens,
     hoje,
     complNath: complNath ?? 0,
-    historico: (histQ.data ?? []).map((h) => ({ data: String(h.data), valor: Number(h.disponivel), flash: h.flash == null ? null : Number(h.flash) })),
+    historico: (histQ.data ?? []).map((h) => ({ data: String(h.data), valor: Number(h.disponivel), flash: h.flash == null ? null : Number(h.flash), receitas: h.receitas == null ? null : Number(h.receitas) })),
   };
   const opcoes = meses.map((m) => ({ valor: m, nome: mesLongo(m) + (salvos.includes(m) ? "" : " (novo)") }));
   return <EditorMateus key={`${mes}|${existe}`} dados={dados} meses={opcoes} />;

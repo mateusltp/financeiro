@@ -62,7 +62,7 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
   const fl = lerConta(flash);
   const invalidos = [flash, ...SECOES.flatMap((s) => linhas[s.chave].map((l) => l.valor))].filter((v) => lerConta(v) === null).length;
   const t = totaisMateus(itens, fl ?? 0, dados.complNath);
-  const { semanas } = planoMateus(dados.mes, dados.hoje, t.disponivel, fl ?? 0, dados.historico, []);
+  const { semanas } = planoMateus(dados.mes, dados.hoje, t.disponivel, fl ?? 0, t.salarios, dados.historico, []);
   const semanaAtual = semanas.find((s) => s.atual);
 
 
@@ -168,8 +168,8 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
           </table>
         </div>
         <p className="muted">
-          Disponível no mês (receitas − despesas + flash) dividido pelas semanas, valor do início do mês. Mudança depois, em qualquer campo,
-          sai só da semana em que aconteceu e das que faltam.
+          Disponível no mês (receitas − despesas + flash) dividido pelas semanas, valor do início do mês. Mudança depois em despesas,
+          complementos ou flash sai só da semana em que aconteceu; mudança nas receitas é repartida da semana em diante.
         </p>
       </section>
 
