@@ -133,7 +133,7 @@ function LinhaCasal({ gasto, onExcluir }: { gasto: GastoCasal; onExcluir: () => 
       <td>{gasto.data.split("-").reverse().join("/")}</td>
       <td>
         {gasto.descricao}{" "}
-        <span className="selo">cartão {dela ? "da Nathalia · dividido" : "do Mateus"}</span>
+        <span className="selo">cartão {dela ? "da Nathalia" : "do Mateus"}{dividido ? " · dividido" : ""}</span>
       </td>
       <td>{parcela ? `${parcela[1]}/${parcela[2]}` : "À vista"}</td>
       <td>{dela ? "Metade volta" : "Na semana"}</td>
