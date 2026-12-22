@@ -32,5 +32,5 @@ async function Pendentes() {
   const pendentes = (data ?? []).map((n) => ({ ...n, valor: Number(n.valor) })) as Pendente[];
   const hoje = hojeSP();
   const aberta = await mesFaturaAberta(supabase, hoje).catch(() => ({ mes: hoje.slice(0, 7), fechou: false }));
-  return <Notificacoes pendentes={pendentes} fatura={{ nome: mesLongo(aberta.mes), fechou: aberta.fechou, fechada: mesLongo(hoje.slice(0, 7)) }} />;
+  return <Notificacoes pendentes={pendentes} hoje={hoje} fatura={{ nome: mesLongo(aberta.mes), fechou: aberta.fechou, fechada: mesLongo(hoje.slice(0, 7)) }} />;
 }
