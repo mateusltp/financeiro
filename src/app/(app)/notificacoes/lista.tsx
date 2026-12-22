@@ -27,8 +27,8 @@ function rotuloDia(data: string, hoje: string) {
 }
 
 // Compras que chegaram pelas notificações do banco (Atalhos do iPhone) e esperam decisão: quem paga e em quantas vezes.
-// O valor é o total da compra; no cartão da Nathalia a 1ª parcela soma na fatura aberta (fatura.nome).
-export function Notificacoes({ pendentes, hoje, fatura }: { pendentes: Pendente[]; hoje: string; fatura: { nome: string; fechou: boolean; fechada: string } }) {
+// O valor é o total da compra; no cartão da Nathalia a 1ª parcela soma na fatura aberta.
+export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje: string }) {
   const router = useRouter();
   const [lista, setLista] = useState(pendentes);
   const [destinos, setDestinos] = useState<Record<string, Destino>>({});
@@ -73,7 +73,6 @@ export function Notificacoes({ pendentes, hoje, fatura }: { pendentes: Pendente[
           <div className="nf-resumo">
             <small>{lista.length === 1 ? "1 compra esperando" : `${lista.length} compras esperando`}</small>
             <strong>{reais(total)}</strong>
-            <span>Fatura da Nathalia: <b>{fatura.nome}</b>{fatura.fechou ? ` (${fatura.fechada} fechou)` : " (aberta)"}</span>
           </div>
           {dias.map((dia) => (
             <div key={dia.data}>

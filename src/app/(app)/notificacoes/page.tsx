@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { hojeSP, mesLongo } from "@/lib/datas";
-import { mesFaturaAberta } from "@/lib/fatura-aberta";
+import { hojeSP } from "@/lib/datas";
 import { Notificacoes, type Pendente } from "./lista";
 
 export const metadata: Metadata = { title: "Notificações" };
@@ -31,6 +30,5 @@ async function Pendentes() {
   if (error) return <p className="notice" data-error="true" role="alert">Não foi possível carregar: {error.message}</p>;
   const pendentes = (data ?? []).map((n) => ({ ...n, valor: Number(n.valor) })) as Pendente[];
   const hoje = hojeSP();
-  const aberta = await mesFaturaAberta(supabase, hoje).catch(() => ({ mes: hoje.slice(0, 7), fechou: false }));
-  return <Notificacoes pendentes={pendentes} hoje={hoje} fatura={{ nome: mesLongo(aberta.mes), fechou: aberta.fechou, fechada: mesLongo(hoje.slice(0, 7)) }} />;
+  return <Notificacoes pendentes={pendentes} hoje={hoje} />;
 }
