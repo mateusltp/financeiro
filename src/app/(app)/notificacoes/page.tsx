@@ -26,7 +26,8 @@ async function Pendentes() {
   const supabase = await createClient();
   const { data, error } = await supabase.from("notificacao_compra")
     .select("id, cartao, data, descricao, valor, texto")
-    .eq("situacao", "pendente").order("recebida_em").limit(50);
+    .eq("situacao", "pendente")
+    .order("data", { ascending: false }).order("recebida_em", { ascending: false }).limit(50);
   if (error) return <p className="notice" data-error="true" role="alert">Não foi possível carregar: {error.message}</p>;
   const pendentes = (data ?? []).map((n) => ({ ...n, valor: Number(n.valor) })) as Pendente[];
   const hoje = hojeSP();
