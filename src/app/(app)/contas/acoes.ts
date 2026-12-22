@@ -11,7 +11,7 @@ export type CasaParaSalvar = {
   mercado: { data: string | null; valor: number; local: string | null }[];
   extras: { rotulo: string; valor: number }[];
 };
-export type GastoParaSalvar = { id?: string; secao: string; descricao: string; valor: number };
+export type GastoParaSalvar = { id?: string; secao: string; descricao: string; valor: number; data?: string | null };
 // Resumo do mês da Nathalia (o mês antes das contas). despesas: casa + compras conjuntas (Pix − Cartão).
 export type ResumoParaSalvar = { salario: number | null; guardado: number | null; fatura: number | null; despesas: number };
 

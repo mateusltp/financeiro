@@ -11,7 +11,7 @@ export async function GastosCasal({ mes, mesNathalia }: { mes: string; mesNathal
   const supabase = await createClient();
   const [mesQ, itensQ, todosQ] = await Promise.all([
     supabase.from("gastos_casal_mes").select("formato").eq("mes", mes).maybeSingle(),
-    supabase.from("gastos_casal_item").select("secao, ordem, descricao, valor").eq("mes", mes),
+    supabase.from("gastos_casal_item").select("secao, ordem, descricao, valor, data").eq("mes", mes),
     supabase.from("gastos_casal_item").select("mes, descricao, valor"),
   ]);
   const erro = mesQ.error ?? itensQ.error ?? todosQ.error;
@@ -36,13 +36,13 @@ export async function GastosCasal({ mes, mesNathalia }: { mes: string; mesNathal
           <div className="table-wrap">
             <table>
               <thead>
-                <tr><th>Item</th><th>Parcela</th><th className="amount">Valor lançado</th><th className="amount">{i === 2 ? "Descontado" : "Nathalia paga"}</th></tr>
+                <tr><th>Data</th><th>Item</th><th>Parcela</th><th className="amount">Valor lançado</th><th className="amount">{i === 2 ? "Descontado" : "Nathalia paga"}</th></tr>
               </thead>
               <tbody>
                 {s.itens.length ? s.itens.map((it, k) => (
-                  <LinhaItem key={k} nome={it.nome} valor={it.valor} parte={it.parte} serie={serie} />
-                )) : <tr><td>Sem lançamentos neste mês</td><td /><td className="amount">-</td><td className="amount">-</td></tr>}
-                <tr className="total"><td>Subtotal</td><td /><td className="amount">{reais(s.bruto)}</td><Valor c={s.subtotal} /></tr>
+                  <LinhaItem key={k} nome={it.nome} valor={it.valor} parte={it.parte} data={it.data} serie={serie} />
+                )) : <tr><td /><td>Sem lançamentos neste mês</td><td /><td className="amount">-</td><td className="amount">-</td></tr>}
+                <tr className="total"><td /><td>Subtotal</td><td /><td className="amount">{reais(s.bruto)}</td><Valor c={s.subtotal} /></tr>
               </tbody>
             </table>
           </div>
@@ -75,13 +75,14 @@ function parcelaPelaSerie(mes: string, todos: { mes: string; descricao: string; 
   };
 }
 
-function LinhaItem({ nome, valor, parte, serie }: { nome: string; valor: number; parte: number; serie: Serie }) {
+function LinhaItem({ nome, valor, parte, data, serie }: { nome: string; valor: number; parte: number; data: string | null; serie: Serie }) {
   const m = PARCELA.exec(nome);
   const pelaSerie = m ? null : serie(nome, valor);
   const i = m ? Number(m[1]) : pelaSerie?.i ?? 0, n = m ? Number(m[2]) : pelaSerie?.n ?? 0;
   const ok = i >= 1 && n >= 2 && i <= n;
   return (
     <tr>
+      <td>{data ? `${data.slice(8, 10)}/${data.slice(5, 7)}` : ""}</td>
       <td>{ok && m ? nome.slice(0, m.index) : nome}</td>
       <td>
         {ok ? (

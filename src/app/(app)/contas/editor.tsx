@@ -120,7 +120,7 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
       mercado: mercado.filter((m) => lerConta(m.valor) || m.local.trim())
         .map((m) => ({ data: m.data || null, valor: lerConta(m.valor) ?? 0, local: m.local.trim() || null })),
       extras: extras.filter((e) => e.rotulo.trim()).map((e) => ({ rotulo: e.rotulo.trim(), valor: lerConta(e.valor) ?? 0 })),
-    }, gastos.filter((g) => g.descricao.trim()).map((g) => ({ id: g.id, secao: g.secao, descricao: g.descricao.trim(), valor: lerConta(g.valor) ?? 0 })),
+    }, gastos.filter((g) => g.descricao.trim()).map((g) => ({ id: g.id, secao: g.secao, descricao: g.descricao.trim(), valor: lerConta(g.valor) ?? 0, data: g.data || null })),
     resumoMexido ? { salario: lerResumo(salario), guardado: lerResumo(guardado),
       fatura: dados.resumo.faturaEditavel ? lerResumo(faturaR) : dados.fatura, despesas: pix - (faturaPix ?? 0) } : null)
       .catch(() => ({ ok: false as const, mensagem: "Não consegui falar com o servidor." }));
@@ -251,26 +251,29 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
               <h3>{s.titulo} <small className="muted">{s.nota}</small></h3>
               <div className="table-wrap">
                 <table className="editavel">
+                  <thead><tr><th>Item</th><th className="amount">Valor</th><th>Data da compra</th><th /></tr></thead>
                   <tbody>
                     {linhas.map((g) => (
                       <tr key={g.k}>
                         <td>
                           <input value={g.descricao} aria-label="Gasto" placeholder="Ex.: Presente"
                             onChange={(e) => mGastos((l) => l.map((x) => (x.k === g.k ? { ...x, descricao: e.target.value } : x)))} />
-                          {g.origem === "chat" && <small className="selo">chat{g.data ? ` · ${g.data.slice(8, 10)}/${g.data.slice(5, 7)}` : ""}</small>}
+                          {g.origem === "chat" && <small className="selo">chat</small>}
                         </td>
                         <td className="amount"><Valor valor={g.valor} onChange={(v) => mGastos((l) => l.map((x) => (x.k === g.k ? { ...x, valor: v } : x)))} /></td>
+                        <td><input type="date" value={g.data ?? ""} aria-label="Data da compra"
+                          onChange={(e) => mGastos((l) => l.map((x) => (x.k === g.k ? { ...x, data: e.target.value || null } : x)))} /></td>
                         <td><Remover onClick={() => tirar(mGastos, gastos, g, "Gasto removido.")} /></td>
                       </tr>
                     ))}
                   </tbody>
                   {s.chave !== "extra" && sub && (
-                    <tfoot><tr><th>Parte da Nathalia</th><th className="amount">{reais(sub.subtotal)}</th><th /></tr></tfoot>
+                    <tfoot><tr><th>Parte da Nathalia</th><th className="amount">{reais(sub.subtotal)}</th><th /><th /></tr></tfoot>
                   )}
                 </table>
               </div>
               <button type="button" className="secundario"
-                onClick={() => mGastos((l) => [...l, { k: k(), secao: s.chave, descricao: "", valor: "", origem: "app", data: null }])}>+ Gasto</button>
+                onClick={() => mGastos((l) => [...l, { k: k(), secao: s.chave, descricao: "", valor: "", origem: "app", data: hojeSP() }])}>+ Gasto</button>
             </div>
           );
         })}
