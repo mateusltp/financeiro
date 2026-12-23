@@ -21,10 +21,11 @@ export async function excluirGastoCartao(id: string): Promise<Excluido> {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user || !isAllowedEmail(user.email)) return { ok: false, mensagem: "Entre de novo para excluir." };
+    const compra = await supabase.from("gasto_cartao").select("data_compra").eq("id", id).maybeSingle();
     const { error } = await supabase.rpc("excluir_gasto_cartao", { p_id: id });
     if (error) return { ok: false, mensagem: error.message };
     const reaberta = await devolverParaNotificacoes(supabase, id, null);
-    await registrarDespesas(supabase, hojeSP()).catch((e) => console.error("Registrar despesas:", e));
+    await registrarDespesas(supabase, hojeSP(), compra.data?.data_compra).catch((e) => console.error("Registrar despesas:", e));
     return { ok: true, reaberta };
   } catch (e) {
     return { ok: false, mensagem: e instanceof Error ? e.message : String(e) };
@@ -37,10 +38,12 @@ export async function excluirGastoCasal(lancamento: string): Promise<Excluido> {
     const supabase = await createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user || !isAllowedEmail(user.email)) return { ok: false, mensagem: "Entre de novo para excluir." };
+    const compra = await supabase.from("gastos_casal_item").select("data")
+      .eq("lancamento", lancamento).eq("origem", "notificacao").limit(1).maybeSingle();
     const { error } = await supabase.rpc("excluir_gasto_casal", { p_lancamento: lancamento });
     if (error) return { ok: false, mensagem: error.message };
     const reaberta = await devolverParaNotificacoes(supabase, null, lancamento);
-    await registrarDespesas(supabase, hojeSP()).catch((e) => console.error("Registrar despesas:", e));
+    await registrarDespesas(supabase, hojeSP(), compra.data?.data).catch((e) => console.error("Registrar despesas:", e));
     return { ok: true, reaberta };
   } catch (e) {
     return { ok: false, mensagem: e instanceof Error ? e.message : String(e) };

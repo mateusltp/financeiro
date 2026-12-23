@@ -325,6 +325,7 @@ details.semanas .calc-rodape { margin-top: 10px; }
 .nf-vazio { display: grid; justify-items: center; gap: 6px; padding: 40px 20px; text-align: center; background: white; border: 1px dashed #cfd9e2; border-radius: 20px; }
 .nf-vazio span { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: #e7f5ef; color: #087259; font-size: 24px; }
 .nf-vazio p { margin: 0; }
+.nf-desfazer { margin-top: 12px; }
 @media (max-width: 700px) { .nf-barra { bottom: calc(90px + env(safe-area-inset-bottom)); } }
 
 .panel table tr.atual td { background: #f1faf6; font-weight: 650; }

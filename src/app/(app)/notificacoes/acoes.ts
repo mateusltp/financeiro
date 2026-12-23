@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, somarMeses } from "@/lib/datas";
 import { registrarDespesas } from "@/lib/nathalia/despesas";
+import { dataDoDesconto } from "@/lib/nathalia/data-desconto";
 import { descontoDaFatura, mesFaturaAberta } from "@/lib/fatura-aberta";
 
 export type Decisao = { id: string; destino: "dividido" | "nathalia" | "mateus"; parcelas: number };
@@ -17,6 +18,7 @@ type Resposta = { ok: true; lancados: number; descartados: number } | { ok: fals
 // "Só Mateus" não faz nada: só tira da lista, como o ✕. A guia Mateus não recebe nada das notificações: lá ele lança
 // à mão qualquer aumento de despesa. Cada compra guarda o que foi lançado (vincular_notificacao):
 // excluir o gasto na guia Nathalia devolve a compra para a lista.
+// O desconto semanal conta na semana da DATA DA COMPRA, não na do dia em que foi salva.
 export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta> {
   if (!decisoes.length) return { ok: false, mensagem: "Nada para gravar." };
   const supabase = await createClient();
@@ -45,10 +47,11 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
   const total = { lancados: 0, descartados: 0 };
   const feitas: string[] = [];
   const falha = async (mensagem: string): Promise<Resposta> => {
-    if (total.lancados) await registrarDespesas(supabase, hoje).catch((e) => console.error("Registrar despesas:", e));
     return { ok: false, mensagem: feitas.length ? `${mensagem} (${feitas.length} gravada(s) antes e já tirada(s) da lista)` : mensagem };
   };
 
+  // Registra antes o que já estava pendente, para não cair na data de uma compra.
+  await registrarDespesas(supabase, hoje).catch((e) => console.error("Registrar despesas:", e));
   for (const n of itens) {
     if (n.destino === "mateus") {
       const r = await supabase.rpc("resolver_notificacoes", { p_ids: [n.id] });
@@ -77,10 +80,9 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
         return falha(`"${n.descricao}": ${f.error.message}`);
       }
       gasto = (f.data as { id: string }[])[0].id;
-      if (casal) {
-        const ligado = await supabase.from("gasto_cartao").update({ lancamento_casal: casal }).eq("id", gasto);
-        if (ligado.error) console.error("Ligar gasto ao lançamento do casal:", ligado.error);
-      }
+      const ligado = await supabase.from("gasto_cartao")
+        .update({ data: dataDoDesconto(n.data, hoje), ...(casal && { lancamento_casal: casal }) }).eq("id", gasto);
+      if (ligado.error) console.error("Ajustar data e ligação do gasto:", ligado.error);
     } else {
       const l = await supabase.rpc("lancar_gasto_casal", {
         p_mes: somarMeses(n.data.slice(0, 7), 1), p_secao: n.destino === "dividido" ? "compras" : "cartao_mateus",
@@ -93,14 +95,14 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
     const v = await supabase.rpc("vincular_notificacao", { p_id: n.id, p_gasto: gasto, p_lancamento: casal, p_parcelas: n.parcelas });
     if (v.error) return falha(`"${n.descricao}" foi lançada, mas a lista não foi limpa: ${v.error.message}`);
     total.lancados++; feitas.push(n.id);
+    await registrarDespesas(supabase, hoje, n.data).catch((e) => console.error("Registrar despesas:", e));
   }
-  if (total.lancados) await registrarDespesas(supabase, hoje).catch((e) => console.error("Registrar despesas:", e));
   return { ok: true, ...total };
 }
 
-// ✕: tira da lista sem gravar nada.
-export async function descartarNotificacao(id: string): Promise<{ ok: true } | { ok: false; mensagem: string }> {
+// ✕ e "Só Mateus": tira da lista sem gravar nada. A tela só chama depois do prazo do Desfazer.
+export async function descartarNotificacoes(ids: string[]): Promise<{ ok: true } | { ok: false; mensagem: string }> {
   const supabase = await createClient();
-  const { error } = await supabase.rpc("resolver_notificacoes", { p_ids: [id] });
+  const { error } = await supabase.rpc("resolver_notificacoes", { p_ids: ids });
   return error ? { ok: false, mensagem: error.message } : { ok: true };
 }

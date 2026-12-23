@@ -8,6 +8,7 @@
 //   + extras do Consolidado (Iphone, Viagem 1/6, C6...), menos a linha "Gastos AAAA", que já são as compras.
 // Quando a planilha muda (sincronização ou upload), o valor muda junto e as semanas se reequilibram.
 // Sem o bloco na planilha, vale o despesas_casa digitado no resumo_mes.
+import { dataDoDesconto } from "@/lib/nathalia/data-desconto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { registrarMateus } from "@/lib/mateus/complemento-nathalia";
 import { somarMeses } from "@/lib/datas";
@@ -58,9 +59,11 @@ export async function despesasDoMes(supabase: SupabaseClient, mes: string): Prom
 
 // Grava no histórico o valor do mês atual e do seguinte, quando mudou desde o último registro.
 // Chamado depois de cada sincronização e de cada upload da planilha. Devolve os meses gravados.
-export async function registrarDespesas(supabase: SupabaseClient, hoje: string): Promise<string[]> {
+// dataCompra: compra de notificação (salva ou excluída): no mês corrente a mudança vale na semana da compra.
+export async function registrarDespesas(supabase: SupabaseClient, hoje: string, dataCompra?: string | null): Promise<string[]> {
   const mesAtual = hoje.slice(0, 7);
   const gravados: string[] = [];
+  const data = dataDoDesconto(dataCompra, hoje);
   for (const mes of [mesAtual, somarMeses(mesAtual, 1)]) {
     await registrarMateus(supabase, mes, hoje);
     const atual = await despesasDoMes(supabase, mes);
@@ -69,7 +72,7 @@ export async function registrarDespesas(supabase: SupabaseClient, hoje: string):
       .eq("mes", mes).order("id", { ascending: false }).limit(1).maybeSingle();
     if (error) throw new Error(`Histórico de despesas: ${error.message}`);
     if (ultimo && Number(ultimo.valor) === atual.valor && Number(ultimo.credito_cartao) === atual.credito) continue;
-    const ins = await supabase.from("despesas_historico").insert({ mes, data: hoje, valor: atual.valor, credito_cartao: atual.credito });
+    const ins = await supabase.from("despesas_historico").insert({ mes, data, valor: atual.valor, credito_cartao: atual.credito });
     if (ins.error) throw new Error(`Histórico de despesas: ${ins.error.message}`);
     gravados.push(mes);
   }

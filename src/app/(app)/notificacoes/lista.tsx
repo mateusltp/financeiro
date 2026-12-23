@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { reais } from "@/lib/dinheiro";
 import { dataBR } from "@/lib/datas";
-import { descartarNotificacao, gravarNotificacoes, type Decisao } from "./acoes";
+import { descartarNotificacoes, gravarNotificacoes, type Decisao } from "./acoes";
 
 export type Pendente = {
   id: string; cartao: "mateus" | "nathalia"; data: string; descricao: string; valor: number; texto: string;
@@ -26,6 +26,10 @@ function rotuloDia(data: string, hoje: string) {
   return new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(new Date(`${data}T12:00:00Z`));
 }
 
+// Compras tiradas da lista (✕ ou "Só Mateus") esperando o prazo do Desfazer.
+type Saindo = { compras: Pendente[]; texto: string; timer: ReturnType<typeof setTimeout> };
+const PRAZO_DESFAZER = 6000;
+
 // Compras que chegaram pelas notificações do banco (Atalhos do iPhone) e esperam decisão: quem paga e em quantas vezes.
 // O valor é o total da compra; no cartão da Nathalia a 1ª parcela soma na fatura aberta.
 export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje: string }) {
@@ -35,6 +39,8 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
   const [parcelas, setParcelas] = useState<Record<string, number>>({});
   const [ocupado, setOcupado] = useState(false);
   const [msg, setMsg] = useState<{ texto: string; erro?: boolean } | null>(null);
+  const [saindo, setSaindo] = useState<Saindo | null>(null);
+  const saindoRef = useRef<Saindo | null>(null);
 
   const destino = (id: string) => destinos[id] ?? "dividido";
   const vezes = (id: string) => parcelas[id] ?? 1;
@@ -42,26 +48,65 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
   // A lista já vem da mais recente para a mais antiga: cada data vira um grupo.
   const dias = [...new Set(lista.map((p) => p.data))].map((data) => ({ data, compras: lista.filter((p) => p.data === data) }));
 
-  async function gravar() {
-    setOcupado(true);
-    setMsg(null);
-    const r = await gravarNotificacoes(lista.map((p) => ({ id: p.id, destino: destino(p.id), parcelas: vezes(p.id) })));
-    setOcupado(false);
-    if (!r.ok) return setMsg({ texto: r.mensagem, erro: true });
-    setLista([]);
-    setMsg({ texto: `${r.lancados} lançada(s)` + (r.descartados ? `, ${r.descartados} descartada(s).` : ".") });
+  // Devolve compras à lista, mantendo a ordem (mais recente primeiro).
+  const devolver = (compras: Pendente[]) =>
+    setLista((l) => [...l, ...compras].sort((a, b) => b.data.localeCompare(a.data)));
+
+  // Fim do prazo: só agora tira do banco. Se o app for fechado antes, a compra continua esperando.
+  async function confirmar(s: Saindo) {
+    clearTimeout(s.timer);
+    if (saindoRef.current === s) { saindoRef.current = null; setSaindo(null); }
+    const r = await descartarNotificacoes(s.compras.map((p) => p.id))
+      .catch(() => ({ ok: false as const, mensagem: "Não consegui falar com o servidor." }));
+    if (!r.ok) {
+      devolver(s.compras);
+      return setMsg({ texto: r.mensagem, erro: true });
+    }
     router.refresh();
   }
 
-  async function descartar(id: string) {
-    const r = await descartarNotificacao(id);
-    if (!r.ok) return setMsg({ texto: r.mensagem, erro: true });
-    setLista((l) => l.filter((p) => p.id !== id));
+  function tirar(compras: Pendente[], texto: string) {
+    if (saindoRef.current) void confirmar(saindoRef.current);
+    const s: Saindo = { compras, texto, timer: setTimeout(() => void confirmar(s), PRAZO_DESFAZER) };
+    saindoRef.current = s;
+    setSaindo(s);
+    setLista((l) => l.filter((p) => !compras.includes(p)));
+  }
+
+  function desfazer() {
+    const s = saindoRef.current;
+    if (!s) return;
+    clearTimeout(s.timer);
+    saindoRef.current = null;
+    setSaindo(null);
+    devolver(s.compras);
+    setMsg(null);
+  }
+
+  // Saindo da tela no meio do prazo: tira já.
+  useEffect(() => () => { if (saindoRef.current) void confirmar(saindoRef.current); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function gravar() {
+    setMsg(null);
+    const soMateus = lista.filter((p) => destino(p.id) === "mateus");
+    const lancar = lista.filter((p) => destino(p.id) !== "mateus");
+    if (lancar.length) {
+      setOcupado(true);
+      const r = await gravarNotificacoes(lancar.map((p) => ({ id: p.id, destino: destino(p.id), parcelas: vezes(p.id) })));
+      setOcupado(false);
+      if (!r.ok) return setMsg({ texto: r.mensagem, erro: true });
+      setLista((l) => l.filter((p) => !lancar.includes(p)));
+      setMsg({ texto: `${r.lancados} lançada(s).` });
+      router.refresh();
+    }
+    if (soMateus.length) {
+      tirar(soMateus, soMateus.length === 1 ? `"${soMateus[0].descricao}" marcada como Só Mateus.` : `${soMateus.length} compras marcadas como Só Mateus.`);
+    }
   }
 
   return (
     <section className="notificacoes" aria-label="Compras das notificações">
-      {lista.length === 0 && !msg && (
+      {lista.length === 0 && !msg && !saindo && (
         <div className="nf-vazio">
           <span aria-hidden="true">✓</span>
           <strong>Tudo em dia</strong>
@@ -94,7 +139,7 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
                           {d !== "mateus" && n > 1 && <small>{n}x de {reais(Math.round(p.valor / n))}</small>}
                         </div>
                         <button type="button" className="nf-tirar" aria-label={`Tirar ${p.descricao} da lista`} title="Tirar da lista"
-                          onClick={() => descartar(p.id)} disabled={ocupado}>✕</button>
+                          onClick={() => tirar([p], `"${p.descricao}" tirada da lista.`)} disabled={ocupado}>✕</button>
                       </div>
                       <div className="nf-acoes">
                         <div className="nf-quem" role="radiogroup" aria-label={`Quem paga ${p.descricao}`}>
@@ -127,6 +172,12 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
             </button>
           </div>
         </>
+      )}
+      {saindo && (
+        <div className="desfazer nf-desfazer" role="status">
+          <span>{saindo.texto}</span>
+          <button type="button" onClick={desfazer}>Desfazer</button>
+        </div>
       )}
       {msg && <p className="notice" data-error={msg.erro ? "true" : undefined} role="status">{msg.texto}</p>}
     </section>
