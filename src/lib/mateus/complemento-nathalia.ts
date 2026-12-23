@@ -1,7 +1,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { secoesGastosCasal, type ItemGastos } from "@/lib/casa/gastos-casal";
 import { somarMeses } from "@/lib/datas";
-import { totaisMateus, type ItemMateus } from "./plano";
+import { aluguelDaCasa } from "./aluguel";
+import { comAluguel, totaisMateus, type ItemMateus } from "./plano";
 
 // "Complemento Nathalia" da guia Mateus: o "Total dos gastos do casal" do mês (os gastos de um mês ficam no bloco do
 // mês seguinte, como na guia Nathalia). Sem gastos lançados, zero. Lança erro se o banco falhar.
@@ -29,7 +30,7 @@ export async function registrarMateus(supabase: SupabaseClient, mes: string, hoj
     if (mesQ.error || itensQ.error || !mesQ.data) return;
     const itens = (itensQ.data ?? []).map((i) => ({ secao: i.secao, descricao: i.descricao, valor: Number(i.valor) })) as ItemMateus[];
     const flash = Number(mesQ.data.flash);
-    const { disponivel, salarios } = totaisMateus(itens, flash, await complementoNathalia(supabase, mes));
+    const { disponivel, salarios } = totaisMateus(comAluguel(itens, await aluguelDaCasa(supabase, mes)), flash, await complementoNathalia(supabase, mes));
     const r = await supabase.rpc("registrar_disponivel_mateus", { p_mes: mes, p_disponivel: disponivel, p_flash: flash, p_receitas: salarios, p_hoje: hoje });
     if (r.error) console.error("Registrar disponível do Mateus:", r.error.message);
   } catch (e) {

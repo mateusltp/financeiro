@@ -13,6 +13,17 @@ export type RegistroMateus = { data: string; valor: number; flash: number | null
 export type CompraPlano = { data: string; parcela: number; desconto: "semana" | "dividir" };
 export type SemanaMateus = { inicio: string; fim: string; cota: number; saldoAnterior: number; ajuste: number; saldo: number; atual: boolean };
 
+export const ehAluguel = (i: { secao: string; descricao: string }) => i.secao === "despesa" && i.descricao.trim().toLowerCase() === "aluguel";
+
+// Põe o Aluguel calculado pelas contas da casa no lugar do digitado (cria a linha se faltar). null = fica como está.
+export function comAluguel(itens: ItemMateus[], valor: number | null): ItemMateus[] {
+  if (valor === null) return itens;
+  const i = itens.findIndex(ehAluguel);
+  if (i < 0) return [...itens, { secao: "despesa", descricao: "Aluguel", valor }];
+  // Só uma linha "Aluguel": uma repetida contaria em dobro.
+  return itens.flatMap((x, k) => (k === i ? [{ ...x, valor }] : ehAluguel(x) ? [] : [x]));
+}
+
 // complNath = "Complemento Nathalia" (automático, fixo): soma aos complementos.
 export function totaisMateus(itens: ItemMateus[], flash: number, complNath: number): TotaisMateus {
   const soma = (s: ItemMateus["secao"]) => itens.filter((i) => i.secao === s).reduce((t, i) => t + i.valor, 0);

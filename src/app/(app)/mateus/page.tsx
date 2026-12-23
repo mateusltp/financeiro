@@ -3,7 +3,8 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, mesLongo, somarMeses } from "@/lib/datas";
-import type { ItemMateus } from "@/lib/mateus/plano";
+import { comAluguel, type ItemMateus } from "@/lib/mateus/plano";
+import { aluguelDaCasa } from "@/lib/mateus/aluguel";
 import { complementoNathalia } from "@/lib/mateus/complemento-nathalia";
 import { EditorMateus, type DadosMateus } from "./editor";
 
@@ -54,11 +55,12 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/mateus">["sear
   // Mês novo começa com o último mês salvo antes dele (mesmos itens e valores); sem nenhum, com o modelo.
   const existe = salvos.includes(mes);
   const base = existe ? mes : [...salvos].reverse().find((m) => m < mes) ?? null;
-  const [mesQ, itensQ, histQ, complNath] = await Promise.all([
+  const [mesQ, itensQ, histQ, complNath, aluguel] = await Promise.all([
     supabase.from("mateus_mes").select("flash").eq("mes", base ?? "").maybeSingle(),
     supabase.from("mateus_item").select("secao, descricao, valor").eq("mes", base ?? "").order("secao").order("ordem"),
     supabase.from("mateus_historico").select("data, disponivel, flash, receitas").eq("mes", mes).order("data").order("criado_em"),
     complementoNathalia(supabase, mes).catch(() => null),
+    aluguelDaCasa(supabase, mes).catch(() => null),
   ]);
   const erro = mesQ.error ?? itensQ.error ?? histQ.error;
   if (erro) return <p className="notice" data-error="true" role="alert">{erro.message}</p>;
@@ -80,9 +82,10 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/mateus">["sear
   const dados: DadosMateus = {
     mes, existe, copiadoDe: existe || !base ? null : base,
     flash: Number(mesQ.data?.flash ?? 0),
-    itens,
+    itens: comAluguel(itens, aluguel),
     hoje,
     complNath: complNath ?? 0,
+    aluguel,
     historico: (histQ.data ?? []).map((h) => ({ data: String(h.data), valor: Number(h.disponivel), flash: h.flash == null ? null : Number(h.flash), receitas: h.receitas == null ? null : Number(h.receitas) })),
   };
   const opcoes = meses.map((m) => ({ valor: m, nome: mesLongo(m) + (salvos.includes(m) ? "" : " (novo)") }));

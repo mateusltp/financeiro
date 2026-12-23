@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { lerConta, paraEditar, reais } from "@/lib/dinheiro";
 import { dataBR, mesLongo } from "@/lib/datas";
-import { planoMateus, totaisMateus, type ItemMateus, type RegistroMateus } from "@/lib/mateus/plano";
+import { comAluguel, ehAluguel, planoMateus, totaisMateus, type ItemMateus, type RegistroMateus } from "@/lib/mateus/plano";
 import { SemanaHero } from "../semana-hero";
 import { salvarMateus } from "./acoes";
 
@@ -16,6 +16,7 @@ export type DadosMateus = {
   itens: ItemMateus[];
   hoje: string;
   complNath: number; // Complemento Nathalia: total dos gastos do casal (automático)
+  aluguel: number | null; // parte do Mateus na casa − mercado (automático); null = sem contas, digitado
   historico: RegistroMateus[];
 };
 
@@ -56,9 +57,10 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
     setMsg(null);
   }
 
-  const itens: ItemMateus[] = SECOES.flatMap((s) => linhas[s.chave]
+  const auto = (secao: Secao, l: Linha) => dados.aluguel !== null && ehAluguel({ secao, descricao: l.descricao });
+  const itens: ItemMateus[] = comAluguel(SECOES.flatMap((s) => linhas[s.chave]
     .filter((l) => l.descricao.trim() || lerConta(l.valor))
-    .map((l) => ({ secao: s.chave, descricao: l.descricao.trim(), valor: lerConta(l.valor) ?? 0 })));
+    .map((l) => ({ secao: s.chave, descricao: l.descricao.trim(), valor: lerConta(l.valor) ?? 0 }))), dados.aluguel);
   const fl = lerConta(flash);
   const invalidos = [flash, ...SECOES.flatMap((s) => linhas[s.chave].map((l) => l.valor))].filter((v) => lerConta(v) === null).length;
   const t = totaisMateus(itens, fl ?? 0, dados.complNath);
@@ -104,7 +106,7 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
         <div className="mateus-col">
       {SECOES.map((s) => (
         <details className="panel mateus-bloco" key={s.chave} open>
-          <summary><h2>{s.titulo}</h2><b>{reais(linhas[s.chave].reduce((v, l) => v + (lerConta(l.valor) ?? 0), 0) + (s.chave === "outra" ? dados.complNath : 0))}</b></summary>
+          <summary><h2>{s.titulo}</h2><b>{reais(s.chave === "despesa" ? t.despesas : linhas[s.chave].reduce((v, l) => v + (lerConta(l.valor) ?? 0), 0) + (s.chave === "outra" ? dados.complNath : 0))}</b></summary>
           <div className="table-wrap">
             <table className="editavel">
               <tbody>
@@ -115,7 +117,13 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
                     <td />
                   </tr>
                 )}
-                {linhas[s.chave].map((l) => (
+                {linhas[s.chave].map((l) => auto(s.chave, l) ? (
+                  <tr key={l.k}>
+                    <td>Aluguel <small>automático: sua parte na casa − mercado</small></td>
+                    <td className="amount">{reais(dados.aluguel)}</td>
+                    <td />
+                  </tr>
+                ) : (
                   <tr key={l.k}>
                     <td><input value={l.descricao} aria-label={s.titulo} placeholder={s.ex}
                       onChange={(e) => mexer(s.chave, (x) => x.map((y) => (y.k === l.k ? { ...y, descricao: e.target.value } : y)))} /></td>
