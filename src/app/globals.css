@@ -354,3 +354,10 @@ details.mateus-bloco[open] > summary::before { transform: rotate(90deg); }
 details.mateus-bloco > summary h2 { flex: 1; margin: 0; }
 details.mateus-bloco > summary b { font-variant-numeric: tabular-nums; }
 details.mateus-bloco[open] > summary { margin-bottom: 12px; }
+
+/* Contas: subir o print do boleto da casa */
+.boleto { margin: 0 0 14px; }
+.boleto-botao { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 999px; border: 1px solid #087c66; color: #087c66; font-weight: 700; cursor: pointer; }
+.boleto-botao:focus-within { outline: 3px solid #43ad9a; outline-offset: 3px; }
+.boleto .notice ul { margin: 6px 0; padding-left: 18px; }
+.boleto .notice p { margin: 4px 0; }

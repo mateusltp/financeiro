@@ -6,6 +6,8 @@ import { lerConta, paraEditar, reais } from "@/lib/dinheiro";
 import { secoesGastosCasal, type ItemGastos } from "@/lib/casa/gastos-casal";
 import { hojeSP, mesLongo } from "@/lib/datas";
 import { salvarContas } from "./acoes";
+import { GRUPOS, SubirBoleto } from "./boleto";
+import type { Boleto, Grupo } from "@/lib/boleto/ler-boleto";
 
 export type DadosMes = {
   mes: string;
@@ -45,6 +47,8 @@ const SECOES: Record<"secoes" | "antigo", { chave: string; titulo: string; nota:
 let ultimaChave = 0;
 const k = () => ++ultimaChave;
 const ehMercado = (d: string) => d.trim().toLowerCase() === "mercado";
+// Como as linhas do boleto podem estar escritas nas despesas ("Cond", "Condomínio"...).
+const NOMES_BOLETO: Record<Grupo, RegExp> = { aluguel: /^aluguel/i, condominio: /^cond/i, outros: /^outros?$/i };
 const soma = (l: (number | null)[]) => l.reduce<number>((t, v) => t + (v ?? 0), 0);
 
 // Editor de um mês das contas da casa (o bloco do mês na antiga planilha).
@@ -87,6 +91,22 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
     const i = lista.indexOf(item);
     m((l) => l.filter((x) => x.k !== item.k));
     setDesfazer({ texto, restaurar: () => m((l) => [...l.slice(0, i), item, ...l.slice(i)]) });
+  }
+
+  // Preenche Aluguel, Condomínio e Outros com as somas do boleto (substitui o valor; cria a linha que faltar).
+  function preencherBoleto(b: Boleto) {
+    const antes = despesas;
+    const nova = [...despesas];
+    for (const grupo of Object.keys(GRUPOS) as Grupo[]) {
+      const linhas = b.linhas.filter((l) => l.grupo === grupo);
+      if (!linhas.length) continue;
+      const valor = paraEditar(linhas.reduce((t, l) => t + l.valor, 0));
+      const i = nova.findIndex((d) => NOMES_BOLETO[grupo].test(d.descricao.trim()));
+      if (i >= 0) nova[i] = { ...nova[i], valor };
+      else nova.push({ k: k(), descricao: GRUPOS[grupo], valor });
+    }
+    mDesp(() => nova);
+    setDesfazer({ texto: "Boleto preenchido.", restaurar: () => mDesp(() => antes) });
   }
 
   // ===== Cálculos (os mesmos do banco, para ver antes de salvar) =====
@@ -178,6 +198,7 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
 
       {ver("casa") && <section className="panel">
         <h2>Despesas da casa</h2>
+        <SubirBoleto mes={dados.mes} onLido={preencherBoleto} />
         <div className="table-wrap">
           <table className="editavel">
             <thead><tr><th>Despesa</th><th className="amount">Valor</th><th className="amount">Mateus</th><th className="amount">Nathalia</th><th /></tr></thead>
