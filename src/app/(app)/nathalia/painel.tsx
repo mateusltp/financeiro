@@ -120,6 +120,41 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
         return (
           <>
             {semanaAtual && <SemanaHero semana={semanaAtual} />}
+            {/* Logo abaixo da barra da semana, recolhida; em outro mês (sem a barra), aberta. */}
+            <details key={mes} className="panel semanas" open={!semanaAtual}>
+              <summary><h2>{semanaAtual ? "Ver todas as semanas do mês" : "Quanto posso gastar?"}</h2></summary>
+              <div className="table-wrap">
+                <table aria-label="Planejamento semanal">
+                  <thead>
+                    <tr>
+                      <th>Segunda a domingo</th>
+                      <th className="amount">Cota da semana</th>
+                      <th className="amount">Sobra anterior</th>
+                      <th className="amount">Gastos e ajustes</th>
+                      <th className="amount">Disponível</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {plano.semanas.map((s) => (
+                      <tr key={s.inicio} className={s.atual ? "current-week" : undefined}>
+                        <td className="week-label">
+                          {dataBR(s.inicio)} a {dataBR(s.fim)}
+                          {s.atual && <small>Semana atual</small>}
+                        </td>
+                        <Valor c={s.cota} />
+                        <Valor c={s.saldoAnterior} />
+                        <Efeito c={-s.ajuste} />
+                        <Valor c={s.saldo} />
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="calc-rodape">
+                <em>Gastos e ajustes</em>: com sinal de menos, saiu da semana (gastos no cartão, aumento da fatura ou das
+                despesas da casa); com sinal de mais, voltou para a semana (metade de compra dividida, fatura que baixou).
+              </p>
+            </details>
             <div className="resumo-topo">
               <div className="cards quadrado compacto" aria-label="Resumo do mês">
                 <Card rotulo="Orçamento do mês" valor={reais(plano.orcamento)} />
@@ -132,44 +167,6 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
           </>
         );
       })()}
-
-      {plano.ok && (
-        // Com a semana atual no topo, a tabela fica recolhida; em outro mês, aberta.
-        <details className="panel semanas" open={!semanaAtual}>
-          <summary><h2>{semanaAtual ? "Ver todas as semanas do mês" : "Quanto posso gastar?"}</h2></summary>
-          <div className="table-wrap">
-            <table aria-label="Planejamento semanal">
-              <thead>
-                <tr>
-                  <th>Segunda a domingo</th>
-                  <th className="amount">Cota da semana</th>
-                  <th className="amount">Sobra anterior</th>
-                  <th className="amount">Gastos e ajustes</th>
-                  <th className="amount">Disponível</th>
-                </tr>
-              </thead>
-              <tbody>
-                {plano.semanas.map((s) => (
-                  <tr key={s.inicio} className={s.atual ? "current-week" : undefined}>
-                    <td className="week-label">
-                      {dataBR(s.inicio)} a {dataBR(s.fim)}
-                      {s.atual && <small>Semana atual</small>}
-                    </td>
-                    <Valor c={s.cota} />
-                    <Valor c={s.saldoAnterior} />
-                    <Efeito c={-s.ajuste} />
-                    <Valor c={s.saldo} />
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="calc-rodape">
-            <em>Gastos e ajustes</em>: com sinal de menos, saiu da semana (gastos no cartão, aumento da fatura ou das
-            despesas da casa); com sinal de mais, voltou para a semana (metade de compra dividida, fatura que baixou).
-          </p>
-        </details>
-      )}
 
       <GastosCartao gastos={gastos} doCasal={doCasal} />
     </>
