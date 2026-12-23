@@ -42,9 +42,10 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
   const [saindo, setSaindo] = useState<Saindo | null>(null);
   const saindoRef = useRef<Saindo | null>(null);
 
-  const destino = (id: string) => destinos[id] ?? "dividido";
+  const destino = (id: string): Destino | undefined => destinos[id]; // sem escolha: não grava
   const vezes = (id: string) => parcelas[id] ?? 1;
   const total = lista.reduce((soma, p) => soma + p.valor, 0);
+  const marcadas = lista.filter((p) => destino(p.id)).length;
   // A lista já vem da mais recente para a mais antiga: cada data vira um grupo.
   const dias = [...new Set(lista.map((p) => p.data))].map((data) => ({ data, compras: lista.filter((p) => p.data === data) }));
 
@@ -89,13 +90,16 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
   async function gravar() {
     setMsg(null);
     const soMateus = lista.filter((p) => destino(p.id) === "mateus");
-    const lancar = lista.filter((p) => destino(p.id) !== "mateus");
+    const lancar = lista.flatMap((p) => {
+      const d = destino(p.id);
+      return d && d !== "mateus" ? [{ id: p.id, destino: d, parcelas: vezes(p.id) }] : [];
+    });
     if (lancar.length) {
       setOcupado(true);
-      const r = await gravarNotificacoes(lancar.map((p) => ({ id: p.id, destino: destino(p.id), parcelas: vezes(p.id) })));
+      const r = await gravarNotificacoes(lancar);
       setOcupado(false);
       if (!r.ok) return setMsg({ texto: r.mensagem, erro: true });
-      setLista((l) => l.filter((p) => !lancar.includes(p)));
+      setLista((l) => l.filter((p) => !lancar.some((x) => x.id === p.id)));
       setMsg({ texto: `${r.lancados} lançada(s).` });
       router.refresh();
     }
@@ -146,7 +150,8 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
                           {opcoes.map((o) => (
                             <button key={o} type="button" role="radio" aria-checked={d === o} title={ROTULOS[o].longo}
                               className={d === o ? "ativo" : undefined}
-                              onClick={() => setDestinos((x) => ({ ...x, [p.id]: o }))}>
+                              // Tocar de novo na opção marcada desmarca.
+                              onClick={() => setDestinos(({ [p.id]: atual, ...resto }) => (atual === o ? resto : { ...resto, [p.id]: o }))}>
                               {ROTULOS[o].curto}
                             </button>
                           ))}
@@ -167,8 +172,8 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
             </div>
           ))}
           <div className="nf-barra">
-            <button type="button" className="primary" onClick={gravar} disabled={ocupado}>
-              {ocupado ? "Gravando..." : `Gravar ${lista.length} compra(s)`}
+            <button type="button" className="primary" onClick={gravar} disabled={ocupado || !marcadas}>
+              {ocupado ? "Gravando..." : marcadas ? `Gravar ${marcadas} de ${lista.length} compra(s)` : "Marque quem paga para gravar"}
             </button>
           </div>
         </>
