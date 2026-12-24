@@ -11,6 +11,9 @@ import { GastosCartao, type Gasto, type GastoCasal } from "./gastos-cartao";
 import { GastosCasal } from "./gastos-casal";
 import { Card } from "../ui";
 import { SemanaHero } from "../semana-hero";
+import { SobraDoMes } from "../sobra-do-mes";
+import { lerFechamentos } from "@/lib/fatura-aberta";
+import { cicloDoMes, mesDoCiclo } from "@/lib/semanas";
 
 
 export async function Painel({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -18,7 +21,10 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   await connection(); // a data de hoje só pode ser lida na hora do pedido (cacheComponents)
   const hoje = hojeSP();
   const pedido = typeof params.mes === "string" ? params.mes : "";
-  const mes = MES_RE.test(pedido) ? pedido : hoje.slice(0, 7);
+  const supabase = await createClient();
+  const fechamentos = await lerFechamentos(supabase);
+  const mesAberto = mesDoCiclo(hoje, fechamentos);
+  const mes = MES_RE.test(pedido) ? pedido : mesAberto;
   if (params.visao === "casal") {
     return (
       <>
@@ -28,9 +34,8 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     );
   }
 
-  const supabase = await createClient();
   const mesContas = somarMeses(mes, 1);
-  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas, histDespesasQ, casalQ, printQ, pendentesQ, fechadaQ] = await Promise.all([
+  const [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, despesas, histDespesasQ, casalQ, printQ, pendentesQ] = await Promise.all([
     supabase.from("resumo_mes").select("salario, guardado, fatura_atual, despesas_casa").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_atual_historico").select("data, valor_novo, gasto, origem").eq("mes", mes).order("id"),
     supabase.from("gasto_cartao").select("id, data, data_compra, lancamento_casal, descricao, total, parcelas, parcela, desconto").eq("mes", mes).order("criado_em"),
@@ -44,7 +49,6 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     supabase.from("print_compra").select("lancamento").eq("mes", mesContas).not("lancamento", "is", null),
     // Compras do cartão da Nathalia que chegaram pelas notificações e ainda não foram gravadas (aviso no Atualizar).
     supabase.from("notificacao_compra").select("id", { count: "exact", head: true }).eq("situacao", "pendente").eq("cartao", "nathalia"),
-    supabase.from("fatura_fechada").select("mes").eq("mes", mes).maybeSingle(),
   ]);
   const erro = [resumoQ, historicoQ, gastosQ, faturaQ, itensQ, histDespesasQ, casalQ, printQ].find((q) => q.error)?.error;
   if (erro) {
@@ -56,7 +60,8 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     );
   }
 
-  const fechada = Boolean(fechadaQ.data); // sem erro de propósito: antes da migration a tela continua abrindo
+  const ciclo = cicloDoMes(mes, fechamentos);
+  const fechada = ciclo.fechado;
   const digitado = resumoQ.data ?? { salario: null, guardado: null, fatura_atual: null, despesas_casa: null };
   // Despesas de casa + compras conjuntas vêm das contas da casa (bloco do mês seguinte), quando existir.
   const resumo = { ...digitado, despesas_casa: despesas?.total ?? digitado.despesas_casa };
@@ -73,10 +78,10 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     ? doPrint.has(g.lancamento)
     : g.secao !== "cartao_nathalia" && g.data.slice(0, 7) === mes);
   const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], gastos, histDespesasQ.data ?? [],
-    despesas?.creditoCartao ?? 0);
+    despesas?.creditoCartao ?? 0, ciclo);
   const semanaAtual = plano.ok ? plano.semanas.find((s) => s.atual) : undefined;
   // Lembrete: no mês corrente, enquanto a fatura não foi atualizada pelo botão (histórico "manual").
-  const faltaAtualizar = mes === hoje.slice(0, 7) && resumo.fatura_atual !== null &&
+  const faltaAtualizar = mes === mesAberto && !fechada && resumo.fatura_atual !== null &&
     !(historicoQ.data ?? []).some((h) => h.origem === "manual");
   const nomeMes = new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", timeZone: "UTC" });
 
@@ -100,9 +105,11 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
         const fatura = (
           <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)}
             nota={fechada ? `Fechou. Compras novas vão para ${mesLongo(somarMeses(mes, 1))}.` : undefined}
-            acao={mes === hoje.slice(0, 7) ? (
+            acao={mes === hoje.slice(0, 7) || mes === mesAberto ? (
               <span className="card-acoes">
-                <FecharFatura mes={mes} fechada={fechada} nomeMes={mesLongo(mes)} nomeProximo={mesLongo(somarMeses(mes, 1))} />
+                {mes === hoje.slice(0, 7) && (
+                  <FecharFatura mes={mes} fechada={fechada} nomeMes={mesLongo(mes)} nomeProximo={mesLongo(somarMeses(mes, 1))} />
+                )}
                 <AtualizarFatura mes={mes} pendentes={pendentesQ.count ?? 0} />
               </span>
             ) : undefined} />
@@ -120,6 +127,8 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
         return (
           <>
             {semanaAtual && <SemanaHero semana={semanaAtual} />}
+            <SobraDoMes mes={mes} sobra={plano.sobraDoMes} encerrado={plano.encerrado} fechado={fechada}
+              ultimoDia={plano.semanas[plano.semanas.length - 1].fim} />
             {/* Logo abaixo da barra da semana, recolhida; em outro mês (sem a barra), aberta. */}
             <details key={mes} className="panel semanas" open={!semanaAtual}>
               <summary><h2>{semanaAtual ? "Ver todas as semanas do mês" : "Quanto posso gastar?"}</h2></summary>
@@ -162,7 +171,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
                 {fatura}
                 {proximas}
               </div>
-              <Calculadora composicao={plano.composicao} orcamento={plano.orcamento} semanas={plano.semanas.length} />
+              <Calculadora composicao={plano.composicao} orcamento={plano.orcamento} semanas={plano.divisor} />
             </div>
           </>
         );

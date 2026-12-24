@@ -9,6 +9,8 @@
 // Quando a planilha muda (sincronização ou upload), o valor muda junto e as semanas se reequilibram.
 // Sem o bloco na planilha, vale o despesas_casa digitado no resumo_mes.
 import { dataDoDesconto } from "@/lib/nathalia/data-desconto";
+import { lerFechamentos } from "@/lib/fatura-aberta";
+import { inicioDoCiclo } from "@/lib/semanas";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { registrarMateus } from "@/lib/mateus/complemento-nathalia";
 import { somarMeses } from "@/lib/datas";
@@ -63,9 +65,10 @@ export async function despesasDoMes(supabase: SupabaseClient, mes: string): Prom
 export async function registrarDespesas(supabase: SupabaseClient, hoje: string, dataCompra?: string | null): Promise<string[]> {
   const mesAtual = hoje.slice(0, 7);
   const gravados: string[] = [];
-  const data = dataDoDesconto(dataCompra, hoje);
+  const fechamentos = await lerFechamentos(supabase);
   for (const mes of [mesAtual, somarMeses(mesAtual, 1)]) {
     await registrarMateus(supabase, mes, hoje);
+    const data = dataDoDesconto(dataCompra, hoje, inicioDoCiclo(mes, fechamentos));
     const atual = await despesasDoMes(supabase, mes);
     if (atual === null) continue;
     const { data: ultimo, error } = await supabase.from("despesas_historico").select("valor, credito_cartao")

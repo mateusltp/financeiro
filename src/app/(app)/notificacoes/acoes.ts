@@ -4,7 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { hojeSP, somarMeses } from "@/lib/datas";
 import { registrarDespesas } from "@/lib/nathalia/despesas";
 import { dataDoDesconto } from "@/lib/nathalia/data-desconto";
-import { descontoDaFatura, mesFaturaAberta } from "@/lib/fatura-aberta";
+import { descontoDaFatura, lerFechamentos, mesFaturaAberta } from "@/lib/fatura-aberta";
+import { inicioDoCiclo } from "@/lib/semanas";
 
 export type Decisao = { id: string; destino: "dividido" | "nathalia" | "mateus"; parcelas: number };
 type Resposta = { ok: true; lancados: number; descartados: number } | { ok: false; mensagem: string };
@@ -44,6 +45,7 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
   } catch (e) {
     return { ok: false, mensagem: e instanceof Error ? e.message : String(e) };
   }
+  const inicio = inicioDoCiclo(aberta.mes, await lerFechamentos(supabase));
   const total = { lancados: 0, descartados: 0 };
   const feitas: string[] = [];
   const falha = async (mensagem: string): Promise<Resposta> => {
@@ -73,7 +75,7 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
       }
       const f = await supabase.rpc("lancar_gasto_cartao", {
         p_mes: aberta.mes, p_descricao: n.descricao, p_total: n.valor, p_parcelas: n.parcelas,
-        p_desconto: descontoDaFatura(aberta.mes, hoje), p_origem: "notificacao", p_data: n.data,
+        p_desconto: descontoDaFatura(aberta.mes, hoje, inicio), p_origem: "notificacao", p_data: n.data,
       });
       if (f.error) {
         if (casal) await supabase.rpc("excluir_gasto_casal", { p_lancamento: casal });
@@ -81,7 +83,7 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
       }
       gasto = (f.data as { id: string }[])[0].id;
       const ligado = await supabase.from("gasto_cartao")
-        .update({ data: dataDoDesconto(n.data, hoje), ...(casal && { lancamento_casal: casal }) }).eq("id", gasto);
+        .update({ data: dataDoDesconto(n.data, hoje, inicio), ...(casal && { lancamento_casal: casal }) }).eq("id", gasto);
       if (ligado.error) console.error("Ajustar data e ligação do gasto:", ligado.error);
     } else {
       const l = await supabase.rpc("lancar_gasto_casal", {

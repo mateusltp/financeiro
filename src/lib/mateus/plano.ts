@@ -3,7 +3,8 @@
 // Mudança depois: despesas, complementos e Flash saem (ou voltam) só da semana em que aconteceram; só as receitas
 // (seção "receita": salário e semelhantes) são repartidas entre a semana da mudança e as que faltam.
 // As compras no cartão (C6) saem da semana em que foram feitas, ou são divididas pelas semanas do mês se a fatura fechou.
-import { segundasDoMes, somarDias } from "@/lib/datas";
+import { somarDias } from "@/lib/datas";
+import { cicloDoMes, type Ciclo } from "@/lib/semanas";
 
 export type ItemMateus = { secao: "despesa" | "outra" | "receita"; descricao: string; valor: number };
 // salarios = só a seção "receita" (a parte que a semana reparte); receitas inclui também os complementos.
@@ -34,9 +35,9 @@ export function totaisMateus(itens: ItemMateus[], flash: number, complNath: numb
   return { receitas, salarios: soma("receita"), despesas, total, disponivel: total + flash };
 }
 
-export function planoMateus(mes: string, hoje: string, disponivel: number, flash: number, salarios: number, historico: RegistroMateus[], compras: CompraPlano[]):
-  { semanas: SemanaMateus[]; inicial: number } {
-  const segundas = segundasDoMes(mes);
+export function planoMateus(mes: string, hoje: string, disponivel: number, flash: number, salarios: number, historico: RegistroMateus[], compras: CompraPlano[],
+  ciclo: Ciclo = cicloDoMes(mes)): { semanas: SemanaMateus[]; inicial: number; sobraDoMes: number; encerrado: boolean } {
+  const { segundas, ate } = ciclo;
   const n = segundas.length;
   const ultimoDia = somarDias(segundas[n - 1], 6);
   const semanaDe = (data: string) => {
@@ -96,5 +97,5 @@ export function planoMateus(mes: string, hoje: string, disponivel: number, flash
     const fim = somarDias(inicio, 6);
     return { inicio, fim, cota, saldoAnterior, ajuste: ajustes[i], saldo, atual: inicio <= hoje && fim >= hoje };
   });
-  return { semanas, inicial };
+  return { semanas: semanas.slice(0, ate), inicial, sobraDoMes: saldo, encerrado: hoje > semanas[ate - 1].fim };
 }

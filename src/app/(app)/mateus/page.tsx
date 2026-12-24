@@ -6,6 +6,8 @@ import { hojeSP, mesLongo, somarMeses } from "@/lib/datas";
 import { comAluguel, type ItemMateus } from "@/lib/mateus/plano";
 import { aluguelDaCasa } from "@/lib/mateus/aluguel";
 import { complementoNathalia } from "@/lib/mateus/complemento-nathalia";
+import { lerFechamentos } from "@/lib/fatura-aberta";
+import { cicloDoMes, mesDoCiclo } from "@/lib/semanas";
 import { EditorMateus, type DadosMateus } from "./editor";
 
 export const metadata: Metadata = { title: "Mateus" };
@@ -47,8 +49,9 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/mateus">["sear
   if (mesesQ.error) return <p className="notice" data-error="true" role="alert">Não foi possível carregar: {mesesQ.error.message}</p>;
   const salvos = (mesesQ.data ?? []).map((m) => m.mes as string);
   const hoje = hojeSP();
-  const atual = hoje.slice(0, 7);
-  const meses = [...new Set([...salvos, atual, somarMeses(atual, 1)])].sort().reverse();
+  const fechamentos = await lerFechamentos(supabase);
+  const atual = mesDoCiclo(hoje, fechamentos);
+  const meses = [...new Set([...salvos, hoje.slice(0, 7), atual, somarMeses(atual, 1)])].sort().reverse();
   const pedido = typeof params.mes === "string" ? params.mes : "";
   const mes = meses.includes(pedido) ? pedido : atual;
 
@@ -84,6 +87,7 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/mateus">["sear
     flash: Number(mesQ.data?.flash ?? 0),
     itens: comAluguel(itens, aluguel),
     hoje,
+    ciclo: cicloDoMes(mes, fechamentos),
     complNath: complNath ?? 0,
     aluguel,
     historico: (histQ.data ?? []).map((h) => ({ data: String(h.data), valor: Number(h.disponivel), flash: h.flash == null ? null : Number(h.flash), receitas: h.receitas == null ? null : Number(h.receitas) })),

@@ -5,15 +5,17 @@ import { isAllowedEmail } from "@/lib/auth";
 import { hojeSP, somarMeses } from "@/lib/datas";
 import { planoSemanal, type GastoLancado } from "@/lib/nathalia/plano";
 import { despesasDaPlanilha, registrarDespesas } from "@/lib/nathalia/despesas";
-import { descontoDaFatura, mesFaturaAberta } from "@/lib/fatura-aberta";
+import { descontoDaFatura, lerFechamentos, mesFaturaAberta } from "@/lib/fatura-aberta";
+import { cicloDoMes, inicioDoCiclo, mesDoCiclo } from "@/lib/semanas";
 import { CATEGORIAS, type Categoria } from "@/lib/chat/entender-gasto";
 
 // Quanto sobra na semana atual, com o mesmo cálculo da tela da Nathalia.
 // Usado pelo chat logo depois de lançar ou desfazer um gasto.
 export async function saldoSemanaAtual(): Promise<{ saldo: number } | null> {
   const hoje = hojeSP();
-  const mes = hoje.slice(0, 7);
   const supabase = await createClient();
+  const fechamentos = await lerFechamentos(supabase);
+  const mes = mesDoCiclo(hoje, fechamentos);
   const [resumoQ, historicoQ, gastosQ, despesas, histDespesasQ] = await Promise.all([
     supabase.from("resumo_mes").select("salario, guardado, fatura_atual, despesas_casa").eq("mes", mes).maybeSingle(),
     supabase.from("fatura_atual_historico").select("data, valor_novo, gasto").eq("mes", mes).order("id"),
@@ -24,7 +26,7 @@ export async function saldoSemanaAtual(): Promise<{ saldo: number } | null> {
   if (resumoQ.error || historicoQ.error || gastosQ.error || !resumoQ.data) return null;
   const resumo = { ...resumoQ.data, despesas_casa: despesas?.total ?? resumoQ.data.despesas_casa };
   const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], (gastosQ.data ?? []) as GastoLancado[],
-    histDespesasQ.data ?? [], despesas?.creditoCartao ?? 0);
+    histDespesasQ.data ?? [], despesas?.creditoCartao ?? 0, cicloDoMes(mes, fechamentos));
   const semana = plano.ok ? plano.semanas.find((s) => s.atual) : undefined;
   return semana ? { saldo: semana.saldo } : null;
 }
@@ -69,7 +71,7 @@ export async function lancarGastoChat(g: GastoChat): Promise<{ ok: true; lancame
     let parcela: number | null = null;
     if (g.categoria === "cartao_nathalia") {
       const { data, error } = await supabase.rpc("lancar_gasto_cartao", {
-        p_mes: mes, p_descricao: descricao, p_total: valor, p_parcelas: parcelas, p_desconto: descontoDaFatura(mes, hoje), p_origem: "chat",
+        p_mes: mes, p_descricao: descricao, p_total: valor, p_parcelas: parcelas, p_desconto: descontoDaFatura(mes, hoje, inicioDoCiclo(mes, await lerFechamentos(supabase))), p_origem: "chat",
       });
       if (error) {
         await supabase.rpc("excluir_gasto_casal", { p_lancamento: casal });

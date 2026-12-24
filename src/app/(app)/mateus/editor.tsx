@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { lerConta, paraEditar, reais } from "@/lib/dinheiro";
 import { dataBR, mesLongo } from "@/lib/datas";
+import { SobraDoMes } from "../sobra-do-mes";
+import type { Ciclo } from "@/lib/semanas";
 import { comAluguel, ehAluguel, planoMateus, totaisMateus, type ItemMateus, type RegistroMateus } from "@/lib/mateus/plano";
 import { SemanaHero } from "../semana-hero";
 import { salvarMateus } from "./acoes";
@@ -18,6 +20,7 @@ export type DadosMateus = {
   complNath: number; // Complemento Nathalia: total dos gastos do casal (automático)
   aluguel: number | null; // parte do Mateus na casa − mercado (automático); null = sem contas, digitado
   historico: RegistroMateus[];
+  ciclo: Ciclo; // semanas do mês, conforme o botão Fechou
 };
 
 type Linha = { k: number; descricao: string; valor: string };
@@ -64,7 +67,7 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
   const fl = lerConta(flash);
   const invalidos = [flash, ...SECOES.flatMap((s) => linhas[s.chave].map((l) => l.valor))].filter((v) => lerConta(v) === null).length;
   const t = totaisMateus(itens, fl ?? 0, dados.complNath);
-  const { semanas } = planoMateus(dados.mes, dados.hoje, t.disponivel, fl ?? 0, t.salarios, dados.historico, []);
+  const { semanas, sobraDoMes, encerrado } = planoMateus(dados.mes, dados.hoje, t.disponivel, fl ?? 0, t.salarios, dados.historico, [], dados.ciclo);
   const semanaAtual = semanas.find((s) => s.atual);
 
 
@@ -149,7 +152,9 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
 
         </div>
         <div className="mateus-col">
-          <SemanaHero semana={semanaAtual ?? semanas[0]} />
+          <SemanaHero semana={semanaAtual ?? semanas[semanas.length - 1]} />
+          <SobraDoMes mes={dados.mes} sobra={sobraDoMes} encerrado={encerrado} fechado={dados.ciclo.fechado}
+            ultimoDia={semanas[semanas.length - 1].fim} />
           <div className="cards three">
             <div className="card"><span>Receitas + Complementos</span><strong>{reais(t.receitas)}</strong></div>
             <div className="card"><span>Despesas</span><strong>{reais(t.despesas)}</strong></div>

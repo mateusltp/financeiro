@@ -7,7 +7,8 @@
 // (planilha atualizada) é repartida entre a semana em que aconteceu e as que faltam. A exceção é o crédito
 // das compras divididas no cartão da Nathalia: ela já pagou a compra cheia na fatura daquela semana, então a
 // metade volta inteira na semana em que a compra entra na planilha.
-import { mesLongo, segundasDoMes, somarDias, somarMeses } from "@/lib/datas";
+import { mesLongo, somarDias, somarMeses } from "@/lib/datas";
+import { cicloDoMes, type Ciclo } from "@/lib/semanas";
 
 export type Resumo = {
   salario: number | null;
@@ -38,6 +39,9 @@ export type Plano =
   | {
       ok: true;
       semanas: Semana[];
+      divisor: number; // em quantas semanas o orçamento foi dividido
+      sobraDoMes: number; // o que sobra no fim do mês (informativo, não passa para o seguinte)
+      encerrado: boolean; // a última semana do mês já passou
       orcamento: number;
       composicao: { salario: number; guardado: number; faturaInicial: number; casa: number; casaAtual: number };
     };
@@ -46,12 +50,13 @@ export function planoSemanal(
   mes: string, hoje: string, resumo: Resumo, historico: RegistroFatura[], gastos: GastoLancado[],
   historicoDespesas: RegistroDespesas[] = [],
   creditoCartaoAtual = 0,
+  ciclo: Ciclo = cicloDoMes(mes),
 ): Plano {
   const { salario, guardado, fatura_atual, despesas_casa } = resumo;
   if (salario === null || guardado === null || fatura_atual === null || despesas_casa === null) {
     return { ok: false, aviso: `Faltam valores de ${mesLongo(mes)} (salário, guardado ou fatura inicial). Preencha na tela Contas, em Resumo do mês (contas de ${mesLongo(somarMeses(mes, 1))}).` };
   }
-  const segundas = segundasDoMes(mes);
+  const { segundas, ate } = ciclo;
   const ultimoDia = somarDias(segundas[segundas.length - 1], 6);
 
   // O app antigo gravava o valor atual no histórico ao abrir a tela, se tivesse mudado.
@@ -135,7 +140,11 @@ export function planoSemanal(
   });
 
   return {
-    ok: true, semanas, orcamento,
+    ok: true, orcamento,
+    semanas: semanas.slice(0, ate),
+    divisor: n,
+    sobraDoMes: saldo,
+    encerrado: hoje > semanas[ate - 1].fim,
     composicao: { salario, guardado, faturaInicial: base, casa: casaInicial, casaAtual: despesas_casa },
   };
 }
