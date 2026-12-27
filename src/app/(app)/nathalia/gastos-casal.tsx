@@ -39,7 +39,7 @@ export async function GastosCasal({ mes, mesNathalia }: { mes: string; mesNathal
                 <tr><th>Data</th><th>Item</th><th>Parcela</th><th className="amount">Valor lançado</th><th className="amount">{i === 2 ? "Descontado" : "Nathalia paga"}</th></tr>
               </thead>
               <tbody>
-                {s.itens.length ? s.itens.map((it, k) => (
+                {s.itens.length ? porData(s.itens).map((it, k) => (
                   <LinhaItem key={k} nome={it.nome} valor={it.valor} parte={it.parte} data={it.data} serie={serie} />
                 )) : <tr><td /><td>Sem lançamentos neste mês</td><td /><td className="amount">-</td><td className="amount">-</td></tr>}
                 <tr className="total"><td /><td>Subtotal</td><td /><td className="amount">{reais(s.bruto)}</td><Valor c={s.subtotal} /></tr>
@@ -52,6 +52,12 @@ export async function GastosCasal({ mes, mesNathalia }: { mes: string; mesNathal
   );
 }
 
+// Compra mais recente primeiro, como na lista do cartão; no mesmo dia, a lançada por último. Sem data, no fim.
+function porData<T extends { data: string | null }>(itens: T[]): T[] {
+  return itens.map((it, i) => ({ it, i }))
+    .sort((a, b) => (b.it.data ?? "").localeCompare(a.it.data ?? "") || b.i - a.i)
+    .map((x) => x.it);
+}
 
 // Parcela no fim da descrição: "Tênis (2/3)" (chat e print) ou "Iphone 3/10". Vira a barrinha, como na lista do cartão.
 const PARCELA = /\s*\(?(\d{1,2})\/(\d{1,2})\)?\s*$/;
