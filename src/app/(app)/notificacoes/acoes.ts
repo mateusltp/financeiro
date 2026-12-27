@@ -5,7 +5,7 @@ import { hojeSP, somarMeses } from "@/lib/datas";
 import { registrarDespesas } from "@/lib/nathalia/despesas";
 import { dataDoDesconto } from "@/lib/nathalia/data-desconto";
 import { lerFechamentos } from "@/lib/fatura-aberta";
-import { inicioDoCiclo, mesAberto } from "@/lib/semanas";
+import { inicioDoCiclo, mesAberto, mesDaData } from "@/lib/semanas";
 
 export type Decisao = { id: string; destino: "dividido" | "nathalia" | "mateus"; parcelas: number };
 type Resposta = { ok: true; lancados: number; descartados: number } | { ok: false; mensagem: string };
@@ -14,7 +14,8 @@ type Resposta = { ok: true; lancados: number; descartados: number } | { ok: fals
 // parcelas, de 1 a 12, são escolhidas na tela). Mesmo caminho do chat, nas duas pontas:
 // Cartão da Nathalia: soma a 1ª parcela na fatura aberta (a do mês, ou a do mês seguinte depois de "Fatura fechou")
 // e, se dividido, lança nos gastos do casal do mês seguinte ao da fatura (a metade do Mateus volta na semana).
-// Cartão do Mateus (não mexe na fatura): gastos do casal do mês seguinte ao da compra; dividido = a metade dela sai
+// Cartão do Mateus (não mexe na fatura): gastos do casal do mês seguinte ao da compra (do "Fechou" em diante,
+// a compra já é do mês seguinte); dividido = a metade dela sai
 // da semana, só Nathalia = ela paga 100% (cartao_mateus).
 // "Só Mateus" não faz nada: só tira da lista, como o ✕. A guia Mateus não recebe nada das notificações: lá ele lança
 // à mão qualquer aumento de despesa. Cada compra guarda o que foi lançado (vincular_notificacao):
@@ -83,7 +84,7 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
       if (ligado.error) console.error("Ajustar data e ligação do gasto:", ligado.error);
     } else {
       const l = await supabase.rpc("lancar_gasto_casal", {
-        p_mes: somarMeses(n.data.slice(0, 7), 1), p_secao: n.destino === "dividido" ? "compras" : "cartao_mateus",
+        p_mes: somarMeses(mesDaData(n.data, fechamentos), 1), p_secao: n.destino === "dividido" ? "compras" : "cartao_mateus",
         p_descricao: n.descricao, p_total: n.valor, p_parcelas: n.parcelas, p_origem: "notificacao", p_data: n.data,
       });
       if (l.error) return falha(`"${n.descricao}": ${l.error.message}`);

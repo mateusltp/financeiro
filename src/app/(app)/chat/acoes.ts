@@ -58,11 +58,11 @@ export async function lancarGastoChat(g: GastoChat): Promise<{ ok: true; lancame
     if (!CATEGORIAS.includes(g.categoria)) return { ok: false, mensagem: "Categoria inválida." };
     const descricao = String(g.descricao ?? "").trim().slice(0, 70) || "Gasto";
     const hoje = hojeSP();
-    // Cartão da Nathalia: fatura aberta (a do mês em aberto); gastos do casal um mês depois.
+    // Os dois cartões contam no mês em aberto (quem fechou já passou para o seguinte); gastos do casal um mês depois.
     const mes = await mesFaturaAberta(supabase);
 
     const lancado = await supabase.rpc("lancar_gasto_casal", {
-      p_mes: somarMeses(g.categoria === "cartao_nathalia" ? mes : hoje.slice(0, 7), 1), p_secao: g.categoria, p_descricao: descricao, p_total: valor, p_parcelas: parcelas,
+      p_mes: somarMeses(mes, 1), p_secao: g.categoria, p_descricao: descricao, p_total: valor, p_parcelas: parcelas,
     });
     if (lancado.error) return { ok: false, mensagem: lancado.error.message };
     const casal = lancado.data as string;

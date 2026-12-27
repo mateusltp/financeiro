@@ -81,7 +81,8 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   const doPrint = new Set((printQ.data ?? []).map((p) => p.lancamento as string));
   const doCasal = ((casalQ.data ?? []) as GastoCasal[]).filter((g) => g.origem === "print"
     ? doPrint.has(g.lancamento)
-    : g.secao !== "cartao_nathalia" && g.data.slice(0, 7) === mes);
+    // O bloco das contas já diz o mês; das parceladas, só a 1ª aparece.
+    : g.secao !== "cartao_nathalia" && !/\((?!1\/)\d+\/\d+\)$/.test(g.descricao));
   const plano = planoSemanal(mes, hoje, resumo, historicoQ.data ?? [], gastos, histDespesasQ.data ?? [],
     despesas?.creditoCartao ?? 0, ciclo);
   const semanaAtual = plano.ok ? plano.semanas.find((s) => s.atual) : undefined;

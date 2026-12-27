@@ -63,3 +63,12 @@ export function cicloDoMes(mes: string, hoje: string, fechamentos: Fechamento[])
 // O mês acabou: fechado, ou (antes da regra) já passou a última semana.
 export const encerrado = (mes: string, hoje: string, c: Ciclo) =>
   c.fechado || (mes < PRIMEIRO_MES && hoje > c.semanas[c.ate - 1].fim);
+
+// Mês em que uma compra conta, pela data: do fechamento em diante é do mês seguinte. Vale para o cartão do Mateus,
+// que não tem fatura no app (no da Nathalia a compra vai sempre para o mês em aberto).
+export function mesDaData(data: string, fechamentos: Fechamento[]): string {
+  if (data.slice(0, 7) < PRIMEIRO_MES) return data.slice(0, 7);
+  let mes = mesAberto(fechamentos);
+  while (mes > PRIMEIRO_MES && data < inicioDoCiclo(mes, fechamentos)) mes = somarMeses(mes, -1);
+  return mes;
+}
