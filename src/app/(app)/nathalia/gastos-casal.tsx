@@ -81,10 +81,10 @@ function parcelaDe(nome: string, valor: number, serie: Serie) {
   return p && p.i >= 1 && p.n >= 2 && p.i <= p.n ? { ...p, nome: m ? nome.slice(0, m.index) : nome } : null;
 }
 
-// Parceladas primeiro, depois à vista; em cada grupo, a compra mais recente primeiro (no mesmo dia, a lançada por último).
+// Parceladas primeiro, depois à vista; em cada grupo, pela data da compra, da mais antiga para a mais recente (no mesmo dia, na ordem em que foi lançada).
 function emOrdem<T extends { nome: string; valor: number; data: string | null }>(itens: T[], serie: Serie): T[] {
   return itens.map((it, i) => ({ it, i, parcelada: parcelaDe(it.nome, it.valor, serie) ? 1 : 0 }))
-    .sort((a, b) => b.parcelada - a.parcelada || (b.it.data ?? "").localeCompare(a.it.data ?? "") || b.i - a.i)
+    .sort((a, b) => b.parcelada - a.parcelada || (a.it.data ?? "").localeCompare(b.it.data ?? "") || a.i - b.i)
     .map((x) => x.it);
 }
 
