@@ -18,7 +18,7 @@ export async function saldoSemanaAtual(): Promise<{ saldo: number } | null> {
   const mes = mesAberto(fechamentos);
   const [resumoQ, historicoQ, gastosQ, despesas, histDespesasQ] = await Promise.all([
     supabase.from("resumo_mes").select("salario, guardado, fatura_atual, despesas_casa").eq("mes", mes).maybeSingle(),
-    supabase.from("fatura_atual_historico").select("data, valor_novo, gasto").eq("mes", mes).order("id"),
+    supabase.from("fatura_atual_historico").select("data, valor_anterior, valor_novo, gasto").eq("mes", mes).order("id"),
     supabase.from("gasto_cartao").select("data, parcela, desconto").eq("mes", mes).order("criado_em"),
     despesasDaPlanilha(supabase, mes),
     supabase.from("despesas_historico").select("data, valor, credito_cartao").eq("mes", mes).order("id"),

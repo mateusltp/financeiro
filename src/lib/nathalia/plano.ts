@@ -18,7 +18,7 @@ export type Resumo = {
 };
 // Registros do histórico da fatura atual do mês, em ordem.
 // gasto = parte da mudança que veio de um gasto lançado no app.
-export type RegistroFatura = { data: string; valor_novo: number; gasto: number };
+export type RegistroFatura = { data: string; valor_anterior?: number; valor_novo: number; gasto: number };
 export type GastoLancado = { data: string; parcela: number; desconto: "semana" | "dividir" };
 // Valores de despesas de casa + compras conjuntas registrados ao longo do tempo, em ordem.
 // credito_cartao: metade das compras divididas no cartão dela; nulo em registros antigos (desconhecido).
@@ -63,7 +63,7 @@ export function planoSemanal(
   // Aqui isso é só considerado no cálculo, sem gravar.
   const registros = [...historico];
   const ultimo = registros[registros.length - 1];
-  if (hoje <= ultimoDia && (!ultimo || ultimo.valor_novo !== fatura_atual)) {
+  if (!ciclo.porFechamento && hoje <= ultimoDia && (!ultimo || ultimo.valor_novo !== fatura_atual)) {
     registros.push({ data: hoje, valor_novo: fatura_atual, gasto: 0 });
   }
 
@@ -73,6 +73,21 @@ export function planoSemanal(
     lancado += r.gasto;
     return { data: r.data, valor: r.valor_novo - lancado };
   });
+
+  // Mês aberto pelo "Fechou": o que mudou sem passar pelo histórico (fatura inicial editada na tela Contas) corrige o
+  // valor de começo. Só o que o histórico registrou (Atualizar e compras) conta nas semanas.
+  let pulo = 0; // soma das mudanças sem registro até aqui
+  let valorRegistrado: number | null = null;
+  if (ciclo.porFechamento) {
+    registros.forEach((r, i) => {
+      if (valorRegistrado !== null) pulo += (r.valor_anterior ?? r.valor_novo) - valorRegistrado;
+      ajustado[i].valor -= pulo;
+      valorRegistrado = r.valor_novo;
+    });
+    // Depois de "pulo", a série fica na escala do 1º registro; traz para a do valor atual.
+    const total = pulo + (ultimo ? fatura_atual - ultimo.valor_novo : 0);
+    ajustado.forEach((r) => { r.valor += total; });
+  }
 
   let base = ajustado.length ? ajustado[0].valor : fatura_atual;
   ajustado.forEach((r) => { if (r.data < segundas[0]) base = r.valor; });
@@ -114,7 +129,7 @@ export function planoSemanal(
   }
   let inicial: RegistroDespesas = regDespesas.length ? regDespesas[0] : { data: hoje, valor: despesas_casa };
   regDespesas.forEach((r) => { if (r.data < segundas[0]) inicial = r; });
-  const casaInicial = inicial.valor;
+  let casaInicial = inicial.valor;
   let despesaAnterior = inicial;
   regDespesas.forEach((r) => {
     if (r.data < segundas[0]) return;
@@ -123,7 +138,9 @@ export function planoSemanal(
     // (crédito negativo). Sem o crédito de um dos lados, conta tudo como "outras".
     const credito = r.credito_cartao != null && despesaAnterior.credito_cartao != null ? r.credito_cartao - despesaAnterior.credito_cartao : 0;
     const outras = r.valor - despesaAnterior.valor + credito; // despesas = outras − crédito
-    if (outras) repartir(outras, semana);
+    // Mês aberto pelo "Fechou": na 1ª semana, ajuste nas contas (boleto, mercado) corrige o valor de começo.
+    if (ciclo.porFechamento && semana === 0) casaInicial += outras;
+    else if (outras) repartir(outras, semana);
     if (credito) ajustes[semana] -= credito;
     despesaAnterior = r;
   });

@@ -15,6 +15,7 @@ export type Ciclo = {
   ate: number; // quantas aparecem na tela
   fechado: boolean;
   comecou: boolean; // o mês anterior já fechou (ou é anterior à regra)
+  porFechamento: boolean; // começou pelo "Fechou" do anterior (e não pelo calendário)
 };
 
 const fechamentoDe = (mes: string, fechamentos: Fechamento[]) =>
@@ -57,7 +58,8 @@ export function cicloDoMes(mes: string, hoje: string, fechamentos: Fechamento[])
     const ultima = semanas[ate - 1];
     if (vespera >= ultima.inicio && vespera < ultima.fim) semanas[ate - 1] = { ...ultima, fim: vespera };
   }
-  return { semanas, cotas, ate, fechado: Boolean(fechado), comecou: mes <= aberto };
+  return { semanas, cotas, ate, fechado: Boolean(fechado), comecou: mes <= aberto,
+    porFechamento: Boolean(fechamentoDe(somarMeses(mes, -1), fechamentos)) };
 }
 
 // O mês acabou: fechado, ou (antes da regra) já passou a última semana.
