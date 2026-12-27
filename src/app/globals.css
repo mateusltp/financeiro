@@ -284,6 +284,35 @@ details.semanas .calc-rodape { margin-top: 10px; }
   .cards.compacto .card strong { font-size: 18px; }
 }
 
+/* Nathalia: mês com os botões da fatura ao lado */
+.mes-linha { display: flex; align-items: stretch; gap: 8px; min-width: 0; }
+.mes-linha input { min-width: 0; }
+.mes-linha .card-acao { position: static; padding: 8px 14px; font-size: 13px; border-radius: 10px; white-space: nowrap; }
+
+/* Nathalia no celular: tudo até os 4 cartões cabe na primeira tela */
+@media (max-width: 700px) {
+  .page-header.nathalia { margin-bottom: 10px; }
+  .page-header.nathalia .eyebrow, .page-header.nathalia p { display: none; }
+  .page-header.nathalia h1 { margin: 0; font-size: 22px; }
+  .seletor-mes { gap: 8px; margin-bottom: 0; }
+  .seletor-mes .mes-linha { width: 100%; }
+  .mes-linha input { flex: 1; padding: 8px 10px; }
+  .mes-linha .card-acao { padding: 8px 10px; }
+  .seletor-mes .subtabs a { min-height: 34px; padding: 5px 14px; font-size: 13px; }
+  .seletor-mes ~ .semana-hero { padding: 14px 16px; margin: 10px 0 8px; }
+  .seletor-mes ~ .semana-hero > strong { font-size: 32px; margin: 2px 0; }
+  .seletor-mes ~ .semana-hero .semana-barra { margin-top: 8px; }
+  .seletor-mes ~ .semana-hero dl { margin-top: 10px; padding-top: 8px; }
+  .seletor-mes ~ .semanas { padding: 11px 16px; margin-bottom: 8px; }
+  .seletor-mes ~ .semanas > summary h2 { font-size: 14px; }
+  .seletor-mes ~ .resumo-topo { margin-top: 0; }
+  .resumo-topo .cards.compacto { gap: 8px; }
+  .resumo-topo .cards.compacto .card { padding: 10px 12px; border-radius: 12px; }
+  .resumo-topo .cards.compacto .card span { font-size: 11px; }
+  .resumo-topo .cards.compacto .card strong { font-size: 17px; margin: 3px 0 0; }
+  .resumo-topo .cards.compacto .card small { font-size: 10px; line-height: 1.35; margin-top: 3px; }
+}
+
 /* Quem pede menos movimento no celular/computador não vê animações */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

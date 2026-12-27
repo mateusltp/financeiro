@@ -96,13 +96,27 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   const parcelas = temFatura || parceladosApp.length ? parcelasProximoMes(temFatura ? itensQ.data ?? [] : [], gastos) : null;
   const notaParcelas = temFatura ? "" : (parceladosApp.length ? `${parceladosApp.length} lançada(s) no app. ` : "") + "Sem fatura importada neste mês";
 
+  // "Fechou"/"Reabrir" e "Atualizar" ficam ao lado do mês.
+  const acoesFatura = alvo || mes === hoje.slice(0, 7) ? (
+    <>
+      {alvo && (
+        <FecharFatura mes={alvo} fechada={alvo !== aberto} nomeMes={mesLongo(alvo)}
+          nomeProximo={mesLongo(somarMeses(alvo, 1))}
+          rotulo={alvo === mes ? undefined : `Reabrir ${mesCurto(alvo).split(" ")[0]}`} />
+      )}
+      {(mes === aberto || (mes === hoje.slice(0, 7) && mes < aberto)) && (
+        <AtualizarFatura mes={mes} pendentes={pendentesQ.count ?? 0} />
+      )}
+    </>
+  ) : null;
+
   return (
     <>
-      <SeletorMes mes={mes} />
+      <SeletorMes mes={mes} acoes={acoesFatura} />
 
       {faltaAtualizar && (
         <p className="notice lembrete" role="status">
-          Atualize a fatura de {nomeMes} com o valor do app do banco: toque em <strong>Atualizar</strong> no cartão Fatura atual.
+          Atualize a fatura de {nomeMes} com o valor do app do banco: toque em <strong>Atualizar</strong>, ao lado do mês.
           Até lá, o orçamento usa {reais(resumo.fatura_atual)}.
         </p>
       )}
@@ -110,19 +124,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
       {(() => {
         const fatura = (
           <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)}
-            nota={fechada ? `Fechou. Compras novas vão para ${mesLongo(somarMeses(mes, 1))}.` : undefined}
-            acao={alvo || mes === hoje.slice(0, 7) ? (
-              <span className="card-acoes">
-                {alvo && (
-                  <FecharFatura mes={alvo} fechada={alvo !== aberto} nomeMes={mesLongo(alvo)}
-                    nomeProximo={mesLongo(somarMeses(alvo, 1))}
-                    rotulo={alvo === mes ? undefined : `Reabrir ${mesLongo(alvo).split(" ")[0]}`} />
-                )}
-                {(mes === aberto || (mes === hoje.slice(0, 7) && mes < aberto)) && (
-                  <AtualizarFatura mes={mes} pendentes={pendentesQ.count ?? 0} />
-                )}
-              </span>
-            ) : undefined} />
+            nota={fechada ? `Fechou. Compras novas vão para ${mesLongo(somarMeses(mes, 1))}.` : undefined} />
         );
         const casa = <Card rotulo="Casa + compras conjuntas" valor={reais(resumo.despesas_casa)} nota={notaDespesas} />;
         const proximas = <Card rotulo="Parcelas do próximo mês" valor={reais(parcelas)} nota={notaParcelas} />;

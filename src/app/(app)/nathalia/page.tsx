@@ -7,7 +7,7 @@ export const metadata: Metadata = { title: "Nathalia" };
 export default function NathaliaPage({ searchParams }: PageProps<"/nathalia">) {
   return (
     <>
-      <header className="page-header">
+      <header className="page-header nathalia">
         <div className="eyebrow">Seu dinheiro, com clareza</div>
         <h1>Olá, Nathalia</h1>
         <p className="muted">Seus gastos, suas escolhas e um plano para cada semana.</p>
