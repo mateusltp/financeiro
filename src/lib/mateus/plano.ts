@@ -3,8 +3,7 @@
 // Mudança depois: despesas, complementos e Flash saem (ou voltam) só da semana em que aconteceram; só as receitas
 // (seção "receita": salário e semelhantes) são repartidas entre a semana da mudança e as que faltam.
 // As compras no cartão (C6) saem da semana em que foram feitas, ou são divididas pelas semanas do mês se a fatura fechou.
-import { somarDias } from "@/lib/datas";
-import { cicloDoMes, type Ciclo } from "@/lib/semanas";
+import type { Ciclo } from "@/lib/semanas";
 
 export type ItemMateus = { secao: "despesa" | "outra" | "receita"; descricao: string; valor: number };
 // salarios = só a seção "receita" (a parte que a semana reparte); receitas inclui também os complementos.
@@ -36,10 +35,10 @@ export function totaisMateus(itens: ItemMateus[], flash: number, complNath: numb
 }
 
 export function planoMateus(mes: string, hoje: string, disponivel: number, flash: number, salarios: number, historico: RegistroMateus[], compras: CompraPlano[],
-  ciclo: Ciclo = cicloDoMes(mes)): { semanas: SemanaMateus[]; inicial: number; sobraDoMes: number; encerrado: boolean } {
-  const { segundas, ate } = ciclo;
-  const n = segundas.length;
-  const ultimoDia = somarDias(segundas[n - 1], 6);
+  ciclo: Ciclo): { semanas: SemanaMateus[]; inicial: number; sobraDoMes: number } {
+  const { cotas, ate } = ciclo;
+  const segundas = ciclo.semanas.map((s) => s.inicio);
+  const ultimoDia = ciclo.semanas[ciclo.semanas.length - 1].fim;
   const semanaDe = (data: string) => {
     let i = 0;
     segundas.forEach((s, k) => { if (data >= s) i = k; });
@@ -59,7 +58,8 @@ export function planoMateus(mes: string, hoje: string, disponivel: number, flash
   const ajustes = segundas.map(() => 0);
   // Reparte um valor (pode ser negativo) da semana "inicio" até a última, sem perder centavos.
   const repartir = (valor: number, inicio: number) => {
-    const partes = n - inicio;
+    // Divide pelas semanas com cota que faltam; numa semana extra, cai tudo nela.
+    const partes = (inicio < cotas ? cotas : inicio + 1) - inicio;
     const resto = ((valor % partes) + partes) % partes;
     for (let i = 0; i < partes; i++) ajustes[inicio + i] += Math.floor(valor / partes) + (i < resto ? 1 : 0);
   };
@@ -88,14 +88,14 @@ export function planoMateus(mes: string, hoje: string, disponivel: number, flash
     else ajustes[semanaDe(c.data)] += c.parcela;
   });
 
-  const sobra = ((inicial % n) + n) % n;
+  const sobra = ((inicial % cotas) + cotas) % cotas;
   let saldo = 0;
   const semanas = segundas.map((inicio, i) => {
-    const cota = Math.floor(inicial / n) + (i < sobra ? 1 : 0);
+    const cota = i < cotas ? Math.floor(inicial / cotas) + (i < sobra ? 1 : 0) : 0;
     const saldoAnterior = saldo;
     saldo = cota + saldoAnterior - ajustes[i];
-    const fim = somarDias(inicio, 6);
-    return { inicio, fim, cota, saldoAnterior, ajuste: ajustes[i], saldo, atual: inicio <= hoje && fim >= hoje };
+    const { fim } = ciclo.semanas[i];
+    return { inicio, fim, cota, saldoAnterior, ajuste: ajustes[i], saldo, atual: ciclo.comecou && inicio <= hoje && fim >= hoje };
   });
-  return { semanas: semanas.slice(0, ate), inicial, sobraDoMes: saldo, encerrado: hoje > semanas[ate - 1].fim };
+  return { semanas: semanas.slice(0, ate), inicial, sobraDoMes: saldo };
 }

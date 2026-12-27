@@ -4,8 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { hojeSP, somarMeses } from "@/lib/datas";
 import { registrarDespesas } from "@/lib/nathalia/despesas";
 import { dataDoDesconto } from "@/lib/nathalia/data-desconto";
-import { descontoDaFatura, lerFechamentos, mesFaturaAberta } from "@/lib/fatura-aberta";
-import { inicioDoCiclo } from "@/lib/semanas";
+import { lerFechamentos } from "@/lib/fatura-aberta";
+import { inicioDoCiclo, mesAberto } from "@/lib/semanas";
 
 export type Decisao = { id: string; destino: "dividido" | "nathalia" | "mateus"; parcelas: number };
 type Resposta = { ok: true; lancados: number; descartados: number } | { ok: false; mensagem: string };
@@ -39,13 +39,9 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
   if (ruim) return { ok: false, mensagem: `"${ruim.descricao}": parcelas inválidas para ${ruim.valor} centavos. Nada foi gravado.` };
 
   const hoje = hojeSP();
-  let aberta;
-  try {
-    aberta = await mesFaturaAberta(supabase, hoje);
-  } catch (e) {
-    return { ok: false, mensagem: e instanceof Error ? e.message : String(e) };
-  }
-  const inicio = inicioDoCiclo(aberta.mes, await lerFechamentos(supabase));
+  const fechamentos = await lerFechamentos(supabase);
+  const aberta = mesAberto(fechamentos);
+  const inicio = inicioDoCiclo(aberta, fechamentos);
   const total = { lancados: 0, descartados: 0 };
   const feitas: string[] = [];
   const falha = async (mensagem: string): Promise<Resposta> => {
@@ -67,15 +63,15 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
     if (n.cartao === "nathalia") {
       if (n.destino === "dividido") {
         const l = await supabase.rpc("lancar_gasto_casal", {
-          p_mes: somarMeses(aberta.mes, 1), p_secao: "cartao_nathalia", p_descricao: n.descricao, p_total: n.valor, p_parcelas: n.parcelas,
+          p_mes: somarMeses(aberta, 1), p_secao: "cartao_nathalia", p_descricao: n.descricao, p_total: n.valor, p_parcelas: n.parcelas,
           p_origem: "notificacao", p_data: n.data,
         });
         if (l.error) return falha(`"${n.descricao}": ${l.error.message}`);
         casal = l.data as string;
       }
       const f = await supabase.rpc("lancar_gasto_cartao", {
-        p_mes: aberta.mes, p_descricao: n.descricao, p_total: n.valor, p_parcelas: n.parcelas,
-        p_desconto: descontoDaFatura(aberta.mes, hoje, inicio), p_origem: "notificacao", p_data: n.data,
+        p_mes: aberta, p_descricao: n.descricao, p_total: n.valor, p_parcelas: n.parcelas,
+        p_desconto: "semana", p_origem: "notificacao", p_data: n.data,
       });
       if (f.error) {
         if (casal) await supabase.rpc("excluir_gasto_casal", { p_lancamento: casal });

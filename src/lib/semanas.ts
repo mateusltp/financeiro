@@ -1,36 +1,65 @@
-// Semanas de cada mês (guias Nathalia e Mateus). Sem fechamento, são as segundas-feiras do mês. O botão "Fechou"
-// (tabela fatura_fechada) vira o mês: o seguinte começa na primeira segunda a partir do dia do fechamento e o
-// fechado termina no domingo anterior. O que o fechado tinha nas semanas cortadas vira sobra, só informativa.
+// Semanas de cada mês (guias Nathalia e Mateus). O mês fica aberto até apertarem "Fechou" (tabela fatura_fechada):
+// - o seguinte começa no próprio dia do fechamento (a 1ª semana vai até o domingo da 1ª segunda a partir desse dia);
+// - o fechado termina na véspera, e o que sobrar é só informativo;
+// - aberto depois da última segunda do mês, ganha semanas extras, sem cota nova.
+// Antes de dezembro/2026 vale o calendário (segundas-feiras do mês).
 import { segundaDaSemana, segundasDoMes, somarDias, somarMeses } from "@/lib/datas";
 
+export const PRIMEIRO_MES = "2026-12";
+
 export type Fechamento = { mes: string; fechada_em: string };
-// segundas: as semanas que dividem o orçamento; ate: quantas delas continuam no mês (o resto foi para o seguinte).
-export type Ciclo = { segundas: string[]; ate: number; fechado: boolean };
+export type Semana = { inicio: string; fim: string };
+export type Ciclo = {
+  semanas: Semana[]; // todas, inclusive as cortadas pelo fechamento (entram na sobra)
+  cotas: number; // em quantas das primeiras o orçamento é dividido
+  ate: number; // quantas aparecem na tela
+  fechado: boolean;
+  comecou: boolean; // o mês anterior já fechou (ou é anterior à regra)
+};
+
+const fechamentoDe = (mes: string, fechamentos: Fechamento[]) =>
+  mes < PRIMEIRO_MES ? undefined : fechamentos.find((f) => f.mes === mes);
+
+// Mês em andamento: o primeiro que ainda não fechou.
+export function mesAberto(fechamentos: Fechamento[]): string {
+  let mes = PRIMEIRO_MES;
+  while (fechamentoDe(mes, fechamentos)) mes = somarMeses(mes, 1);
+  return mes;
+}
 
 export function inicioDoCiclo(mes: string, fechamentos: Fechamento[]): string {
-  const padrao = segundasDoMes(mes)[0];
-  const f = fechamentos.find((x) => x.mes === somarMeses(mes, -1));
-  if (!f) return padrao;
-  const segunda = segundaDaSemana(f.fechada_em);
-  const depois = segunda === f.fechada_em ? segunda : somarDias(segunda, 7);
-  return depois < padrao ? depois : padrao; // fechar nunca atrasa o mês seguinte
+  return fechamentoDe(somarMeses(mes, -1), fechamentos)?.fechada_em ?? segundasDoMes(mes)[0];
 }
 
-export function cicloDoMes(mes: string, fechamentos: Fechamento[] = []): Ciclo {
-  const fim = segundasDoMes(somarMeses(mes, 1))[0];
-  const segundas: string[] = [];
-  for (let s = inicioDoCiclo(mes, fechamentos); s < fim; s = somarDias(s, 7)) segundas.push(s);
-  const proximo = inicioDoCiclo(somarMeses(mes, 1), fechamentos);
-  return {
-    segundas,
-    ate: Math.max(1, segundas.filter((s) => s < proximo).length),
-    fechado: fechamentos.some((f) => f.mes === mes),
-  };
+export function cicloDoMes(mes: string, hoje: string, fechamentos: Fechamento[]): Ciclo {
+  const domingo = (dia: string) => somarDias(segundaDaSemana(dia), 6);
+  const inicio = inicioDoCiclo(mes, fechamentos);
+  const proximo = segundasDoMes(somarMeses(mes, 1))[0];
+  // A 1ª semana vai do início até o domingo da 1ª segunda a partir dele; depois, uma por segunda do mês.
+  let segunda = segundaDaSemana(inicio);
+  if (segunda < inicio) segunda = somarDias(segunda, 7);
+  const semanas: Semana[] = [{ inicio, fim: segunda < proximo ? somarDias(segunda, 6) : domingo(inicio) }];
+  for (let s = somarDias(segunda, 7); s < proximo; s = somarDias(s, 7)) semanas.push({ inicio: s, fim: somarDias(s, 6) });
+  const cotas = semanas.length;
+  const fechado = fechamentoDe(mes, fechamentos)?.fechada_em;
+  const aberto = mesAberto(fechamentos);
+
+  if (mes >= PRIMEIRO_MES && mes <= aberto) {
+    const limite = fechado ? somarDias(fechado, -1) : hoje;
+    for (let s = somarDias(semanas[semanas.length - 1].fim, 1); s <= limite; s = somarDias(s, 7)) {
+      semanas.push({ inicio: s, fim: somarDias(s, 6) });
+    }
+  }
+  let ate = semanas.length;
+  if (fechado) {
+    ate = Math.max(1, semanas.filter((s) => s.inicio < fechado).length);
+    const vespera = somarDias(fechado, -1);
+    const ultima = semanas[ate - 1];
+    if (vespera >= ultima.inicio && vespera < ultima.fim) semanas[ate - 1] = { ...ultima, fim: vespera };
+  }
+  return { semanas, cotas, ate, fechado: Boolean(fechado), comecou: mes <= aberto };
 }
 
-// Mês que a tela abre: o do calendário, ou o seguinte quando as semanas dele já começaram.
-export function mesDoCiclo(hoje: string, fechamentos: Fechamento[]): string {
-  const mes = hoje.slice(0, 7);
-  const proximo = somarMeses(mes, 1);
-  return hoje >= inicioDoCiclo(proximo, fechamentos) ? proximo : mes;
-}
+// O mês acabou: fechado, ou (antes da regra) já passou a última semana.
+export const encerrado = (mes: string, hoje: string, c: Ciclo) =>
+  c.fechado || (mes < PRIMEIRO_MES && hoje > c.semanas[c.ate - 1].fim);

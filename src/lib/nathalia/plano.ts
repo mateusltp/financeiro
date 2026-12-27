@@ -7,8 +7,8 @@
 // (planilha atualizada) é repartida entre a semana em que aconteceu e as que faltam. A exceção é o crédito
 // das compras divididas no cartão da Nathalia: ela já pagou a compra cheia na fatura daquela semana, então a
 // metade volta inteira na semana em que a compra entra na planilha.
-import { mesLongo, somarDias, somarMeses } from "@/lib/datas";
-import { cicloDoMes, type Ciclo } from "@/lib/semanas";
+import { mesLongo, somarMeses } from "@/lib/datas";
+import type { Ciclo } from "@/lib/semanas";
 
 export type Resumo = {
   salario: number | null;
@@ -41,7 +41,6 @@ export type Plano =
       semanas: Semana[];
       divisor: number; // em quantas semanas o orçamento foi dividido
       sobraDoMes: number; // o que sobra no fim do mês (informativo, não passa para o seguinte)
-      encerrado: boolean; // a última semana do mês já passou
       orcamento: number;
       composicao: { salario: number; guardado: number; faturaInicial: number; casa: number; casaAtual: number };
     };
@@ -49,15 +48,16 @@ export type Plano =
 export function planoSemanal(
   mes: string, hoje: string, resumo: Resumo, historico: RegistroFatura[], gastos: GastoLancado[],
   historicoDespesas: RegistroDespesas[] = [],
-  creditoCartaoAtual = 0,
-  ciclo: Ciclo = cicloDoMes(mes),
+  creditoCartaoAtual: number,
+  ciclo: Ciclo,
 ): Plano {
   const { salario, guardado, fatura_atual, despesas_casa } = resumo;
   if (salario === null || guardado === null || fatura_atual === null || despesas_casa === null) {
     return { ok: false, aviso: `Faltam valores de ${mesLongo(mes)} (salário, guardado ou fatura inicial). Preencha na tela Contas, em Resumo do mês (contas de ${mesLongo(somarMeses(mes, 1))}).` };
   }
-  const { segundas, ate } = ciclo;
-  const ultimoDia = somarDias(segundas[segundas.length - 1], 6);
+  const { cotas, ate } = ciclo;
+  const segundas = ciclo.semanas.map((s) => s.inicio);
+  const ultimoDia = ciclo.semanas[ciclo.semanas.length - 1].fim;
 
   // O app antigo gravava o valor atual no histórico ao abrir a tela, se tivesse mudado.
   // Aqui isso é só considerado no cálculo, sem gravar.
@@ -93,7 +93,8 @@ export function planoSemanal(
 
   // Reparte um valor (pode ser negativo) da semana "inicio" até a última, sem perder centavos.
   const repartir = (valor: number, inicio: number) => {
-    const partes = segundas.length - inicio;
+    // Divide pelas semanas com cota que faltam; numa semana extra, cai tudo nela.
+    const partes = (inicio < cotas ? cotas : inicio + 1) - inicio;
     const resto = ((valor % partes) + partes) % partes;
     for (let i = 0; i < partes; i++) ajustes[inicio + i] += Math.floor(valor / partes) + (i < resto ? 1 : 0);
   };
@@ -128,23 +129,21 @@ export function planoSemanal(
   });
 
   const orcamento = salario - guardado - base - casaInicial;
-  const n = segundas.length;
-  const sobra = ((orcamento % n) + n) % n;
+  const sobra = ((orcamento % cotas) + cotas) % cotas;
   let saldo = 0;
   const semanas = segundas.map((inicio, i) => {
-    const cota = Math.floor(orcamento / n) + (i < sobra ? 1 : 0);
+    const cota = i < cotas ? Math.floor(orcamento / cotas) + (i < sobra ? 1 : 0) : 0;
     const saldoAnterior = saldo;
     saldo = cota + saldoAnterior - ajustes[i];
-    const fim = somarDias(inicio, 6);
-    return { inicio, fim, cota, saldoAnterior, ajuste: ajustes[i], saldo, atual: inicio <= hoje && fim >= hoje };
+    const { fim } = ciclo.semanas[i];
+    return { inicio, fim, cota, saldoAnterior, ajuste: ajustes[i], saldo, atual: ciclo.comecou && inicio <= hoje && fim >= hoje };
   });
 
   return {
     ok: true, orcamento,
     semanas: semanas.slice(0, ate),
-    divisor: n,
+    divisor: cotas,
     sobraDoMes: saldo,
-    encerrado: hoje > semanas[ate - 1].fim,
     composicao: { salario, guardado, faturaInicial: base, casa: casaInicial, casaAtual: despesas_casa },
   };
 }

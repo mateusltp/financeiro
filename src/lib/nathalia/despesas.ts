@@ -10,7 +10,7 @@
 // Sem o bloco na planilha, vale o despesas_casa digitado no resumo_mes.
 import { dataDoDesconto } from "@/lib/nathalia/data-desconto";
 import { lerFechamentos } from "@/lib/fatura-aberta";
-import { inicioDoCiclo } from "@/lib/semanas";
+import { inicioDoCiclo, mesAberto } from "@/lib/semanas";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { registrarMateus } from "@/lib/mateus/complemento-nathalia";
 import { somarMeses } from "@/lib/datas";
@@ -66,7 +66,9 @@ export async function registrarDespesas(supabase: SupabaseClient, hoje: string, 
   const mesAtual = hoje.slice(0, 7);
   const gravados: string[] = [];
   const fechamentos = await lerFechamentos(supabase);
-  for (const mes of [mesAtual, somarMeses(mesAtual, 1)]) {
+  // O do calendário (onde caem as contas das compras do cartão dele), o em aberto e o seguinte.
+  const aberto = mesAberto(fechamentos);
+  for (const mes of new Set([mesAtual, aberto, somarMeses(aberto, 1)])) {
     await registrarMateus(supabase, mes, hoje);
     const data = dataDoDesconto(dataCompra, hoje, inicioDoCiclo(mes, fechamentos));
     const atual = await despesasDoMes(supabase, mes);

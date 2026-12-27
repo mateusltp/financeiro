@@ -1,6 +1,6 @@
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import { MES_RE, dataBR, hojeSP, mesCurto, mesLongo, somarMeses } from "@/lib/datas";
+import { MES_RE, dataBR, hojeSP, mesCurto, mesLongo, somarDias, somarMeses } from "@/lib/datas";
 import { reais } from "@/lib/dinheiro";
 import { parcelasProximoMes, planoSemanal } from "@/lib/nathalia/plano";
 import { despesasDaPlanilha } from "@/lib/nathalia/despesas";
@@ -13,7 +13,7 @@ import { Card } from "../ui";
 import { SemanaHero } from "../semana-hero";
 import { SobraDoMes } from "../sobra-do-mes";
 import { lerFechamentos } from "@/lib/fatura-aberta";
-import { cicloDoMes, mesDoCiclo } from "@/lib/semanas";
+import { PRIMEIRO_MES, cicloDoMes, encerrado, mesAberto } from "@/lib/semanas";
 
 
 export async function Painel({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -23,8 +23,8 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
   const pedido = typeof params.mes === "string" ? params.mes : "";
   const supabase = await createClient();
   const fechamentos = await lerFechamentos(supabase);
-  const mesAberto = mesDoCiclo(hoje, fechamentos);
-  const mes = MES_RE.test(pedido) ? pedido : mesAberto;
+  const aberto = mesAberto(fechamentos);
+  const mes = MES_RE.test(pedido) ? pedido : aberto;
   if (params.visao === "casal") {
     return (
       <>
@@ -60,8 +60,13 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     );
   }
 
-  const ciclo = cicloDoMes(mes, fechamentos);
+  const ciclo = cicloDoMes(mes, hoje, fechamentos);
   const fechada = ciclo.fechado;
+  // Botão da fatura: "Fechou" no mês em aberto. Nos 15 dias depois de fechar, o mesmo lugar desfaz ("Reabrir").
+  const anterior = somarMeses(aberto, -1);
+  const recemFechada = anterior >= PRIMEIRO_MES &&
+    fechamentos.some((f) => f.mes === anterior && f.fechada_em > somarDias(hoje, -15));
+  const alvo = mes === anterior && anterior >= PRIMEIRO_MES ? anterior : mes === aberto ? (recemFechada ? anterior : aberto) : null;
   const digitado = resumoQ.data ?? { salario: null, guardado: null, fatura_atual: null, despesas_casa: null };
   // Despesas de casa + compras conjuntas vêm das contas da casa (bloco do mês seguinte), quando existir.
   const resumo = { ...digitado, despesas_casa: despesas?.total ?? digitado.despesas_casa };
@@ -81,7 +86,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
     despesas?.creditoCartao ?? 0, ciclo);
   const semanaAtual = plano.ok ? plano.semanas.find((s) => s.atual) : undefined;
   // Lembrete: no mês corrente, enquanto a fatura não foi atualizada pelo botão (histórico "manual").
-  const faltaAtualizar = mes === mesAberto && !fechada && resumo.fatura_atual !== null &&
+  const faltaAtualizar = mes === aberto && resumo.fatura_atual !== null &&
     !(historicoQ.data ?? []).some((h) => h.origem === "manual");
   const nomeMes = new Date(mes + "-15T12:00:00Z").toLocaleDateString("pt-BR", { month: "long", timeZone: "UTC" });
 
@@ -105,12 +110,16 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
         const fatura = (
           <Card rotulo="Fatura atual" valor={reais(resumo.fatura_atual)}
             nota={fechada ? `Fechou. Compras novas vão para ${mesLongo(somarMeses(mes, 1))}.` : undefined}
-            acao={mes === hoje.slice(0, 7) || mes === mesAberto ? (
+            acao={alvo || mes === hoje.slice(0, 7) ? (
               <span className="card-acoes">
-                {mes === hoje.slice(0, 7) && (
-                  <FecharFatura mes={mes} fechada={fechada} nomeMes={mesLongo(mes)} nomeProximo={mesLongo(somarMeses(mes, 1))} />
+                {alvo && (
+                  <FecharFatura mes={alvo} fechada={alvo !== aberto} nomeMes={mesLongo(alvo)}
+                    nomeProximo={mesLongo(somarMeses(alvo, 1))}
+                    rotulo={alvo === mes ? undefined : `Reabrir ${mesLongo(alvo).split(" ")[0]}`} />
                 )}
-                <AtualizarFatura mes={mes} pendentes={pendentesQ.count ?? 0} />
+                {(mes === aberto || (mes === hoje.slice(0, 7) && mes < aberto)) && (
+                  <AtualizarFatura mes={mes} pendentes={pendentesQ.count ?? 0} />
+                )}
               </span>
             ) : undefined} />
         );
@@ -127,8 +136,7 @@ export async function Painel({ searchParams }: { searchParams: Promise<Record<st
         return (
           <>
             {semanaAtual && <SemanaHero semana={semanaAtual} />}
-            <SobraDoMes mes={mes} sobra={plano.sobraDoMes} encerrado={plano.encerrado} fechado={fechada}
-              ultimoDia={plano.semanas[plano.semanas.length - 1].fim} />
+            {encerrado(mes, hoje, ciclo) && <SobraDoMes mes={mes} sobra={plano.sobraDoMes} />}
             {/* Logo abaixo da barra da semana, recolhida; em outro mês (sem a barra), aberta. */}
             <details key={mes} className="panel semanas" open={!semanaAtual}>
               <summary><h2>{semanaAtual ? "Ver todas as semanas do mês" : "Quanto posso gastar?"}</h2></summary>
