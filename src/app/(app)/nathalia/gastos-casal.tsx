@@ -39,7 +39,7 @@ export async function GastosCasal({ mes, mesNathalia }: { mes: string; mesNathal
                 <tr><th>Data</th><th>Item</th><th>Parcela</th><th className="amount">Valor lançado</th><th className="amount">{i === 2 ? "Descontado" : "Nathalia paga"}</th></tr>
               </thead>
               <tbody>
-                {s.itens.length ? porData(s.itens).map((it, k) => (
+                {s.itens.length ? emOrdem(s.itens, serie).map((it, k) => (
                   <LinhaItem key={k} nome={it.nome} valor={it.valor} parte={it.parte} data={it.data} serie={serie} />
                 )) : <tr><td /><td>Sem lançamentos neste mês</td><td /><td className="amount">-</td><td className="amount">-</td></tr>}
                 <tr className="total"><td /><td>Subtotal</td><td /><td className="amount">{reais(s.bruto)}</td><Valor c={s.subtotal} /></tr>
@@ -50,13 +50,6 @@ export async function GastosCasal({ mes, mesNathalia }: { mes: string; mesNathal
       ))}
     </>
   );
-}
-
-// Ordem da data da compra, a mais recente por último; no mesmo dia, na ordem em que foi lançada. Sem data, no começo.
-function porData<T extends { data: string | null }>(itens: T[]): T[] {
-  return itens.map((it, i) => ({ it, i }))
-    .sort((a, b) => (a.it.data ?? "").localeCompare(b.it.data ?? "") || a.i - b.i)
-    .map((x) => x.it);
 }
 
 // Parcela no fim da descrição: "Tênis (2/3)" (chat e print) ou "Iphone 3/10". Vira a barrinha, como na lista do cartão.
@@ -81,20 +74,31 @@ function parcelaPelaSerie(mes: string, todos: { mes: string; descricao: string; 
   };
 }
 
-function LinhaItem({ nome, valor, parte, data, serie }: { nome: string; valor: number; parte: number; data: string | null; serie: Serie }) {
+// Parcela mostrada na barrinha: vem do nome ou, sem ela, da sequência de meses. null = à vista.
+function parcelaDe(nome: string, valor: number, serie: Serie) {
   const m = PARCELA.exec(nome);
-  const pelaSerie = m ? null : serie(nome, valor);
-  const i = m ? Number(m[1]) : pelaSerie?.i ?? 0, n = m ? Number(m[2]) : pelaSerie?.n ?? 0;
-  const ok = i >= 1 && n >= 2 && i <= n;
+  const p = m ? { i: Number(m[1]), n: Number(m[2]) } : serie(nome, valor);
+  return p && p.i >= 1 && p.n >= 2 && p.i <= p.n ? { ...p, nome: m ? nome.slice(0, m.index) : nome } : null;
+}
+
+// Parceladas primeiro, depois à vista; em cada grupo, a compra mais recente primeiro (no mesmo dia, a lançada por último).
+function emOrdem<T extends { nome: string; valor: number; data: string | null }>(itens: T[], serie: Serie): T[] {
+  return itens.map((it, i) => ({ it, i, parcelada: parcelaDe(it.nome, it.valor, serie) ? 1 : 0 }))
+    .sort((a, b) => b.parcelada - a.parcelada || (b.it.data ?? "").localeCompare(a.it.data ?? "") || b.i - a.i)
+    .map((x) => x.it);
+}
+
+function LinhaItem({ nome, valor, parte, data, serie }: { nome: string; valor: number; parte: number; data: string | null; serie: Serie }) {
+  const p = parcelaDe(nome, valor, serie);
   return (
     <tr>
       <td>{data ? `${data.slice(8, 10)}/${data.slice(5, 7)}` : ""}</td>
-      <td>{ok && m ? nome.slice(0, m.index) : nome}</td>
+      <td>{p ? p.nome : nome}</td>
       <td>
-        {ok ? (
-          <div className="progress" aria-label={`Parcela ${i} de ${n}`}>
-            <div style={{ width: `${(100 * i) / n}%` }} />
-            <span>{i}/{n}</span>
+        {p ? (
+          <div className="progress" aria-label={`Parcela ${p.i} de ${p.n}`}>
+            <div style={{ width: `${(100 * p.i) / p.n}%` }} />
+            <span>{p.i}/{p.n}</span>
           </div>
         ) : "À vista"}
       </td>
