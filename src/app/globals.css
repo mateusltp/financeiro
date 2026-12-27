@@ -291,9 +291,9 @@ details.semanas .calc-rodape { margin-top: 10px; }
 
 /* Nathalia no celular: tudo até os 4 cartões cabe na primeira tela */
 @media (max-width: 700px) {
-  .page-header.nathalia { margin-bottom: 10px; }
-  .page-header.nathalia .eyebrow, .page-header.nathalia p { display: none; }
-  .page-header.nathalia h1 { margin: 0; font-size: 22px; }
+  .page-header.enxuto { margin-bottom: 10px; }
+  .page-header.enxuto .eyebrow, .page-header.enxuto p { display: none; }
+  .page-header.enxuto h1 { margin: 0; font-size: 22px; }
   .seletor-mes { gap: 8px; margin-bottom: 0; }
   .seletor-mes .mes-linha { width: 100%; }
   .mes-linha input { flex: 1; padding: 8px 10px; }
@@ -390,3 +390,28 @@ details.mateus-bloco[open] > summary { margin-bottom: 12px; }
 .boleto-botao:focus-within { outline: 3px solid #43ad9a; outline-offset: 3px; }
 .boleto .notice ul { margin: 6px 0; padding-left: 18px; }
 .boleto .notice p { margin: 4px 0; }
+
+/* Guia Mateus em tela estreita: resumo (barra verde, semanas, totais) antes dos campos, como na guia Nathalia */
+@media (max-width: 1100px) {
+  .mateus-grid > .mateus-resumo { order: -1; display: flex; flex-direction: column; }
+  .mateus-resumo > .cards { order: 1; }
+  .mateus-resumo > .panel:last-child { margin-bottom: 8px; }
+}
+@media (max-width: 700px) {
+  .mateus-mes { margin-bottom: 0; }
+  .mateus-mes label { width: 100%; }
+  .mateus-mes label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .mateus-mes select { width: 100%; padding: 8px 10px; }
+  .mateus-grid { gap: 0; }
+  .mateus-resumo > .semana-hero { padding: 14px 16px; margin: 10px 0 8px; }
+  .mateus-resumo > .semana-hero > strong { font-size: 32px; margin: 2px 0; }
+  .mateus-resumo > .semana-hero .semana-barra { margin-top: 8px; }
+  .mateus-resumo > .semana-hero dl { margin-top: 10px; padding-top: 8px; }
+  .mateus-resumo > .semanas { padding: 11px 16px; margin-bottom: 8px; }
+  .mateus-resumo > .semanas > summary h2 { font-size: 14px; }
+  .mateus-resumo > .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 8px; }
+  .mateus-resumo > .cards .card { padding: 10px; border-radius: 12px; }
+  .mateus-resumo > .cards .card span { font-size: 11px; }
+  .mateus-resumo > .cards .card strong { font-size: 14px; letter-spacing: -.4px; margin: 3px 0 0; }
+  .mateus-resumo > .cards .card small { font-size: 10px; margin-top: 3px; }
+}

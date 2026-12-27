@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { lerConta, paraEditar, reais } from "@/lib/dinheiro";
 import { dataBR, mesLongo } from "@/lib/datas";
@@ -46,6 +46,11 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
   const [sujo, setSujo] = useState(!dados.existe);
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState<{ texto: string; erro?: boolean } | null>(null);
+  // Semanas: abertas no computador, recolhidas no celular (como na guia Nathalia).
+  const semanasRef = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (semanasRef.current && window.matchMedia("(min-width: 1101px)").matches) semanasRef.current.open = true;
+  }, []);
 
   useEffect(() => {
     if (!sujo) return;
@@ -91,9 +96,9 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
 
   return (
     <div className="contas">
-      <div className="actions">
+      <div className="actions mateus-mes">
         <label>
-          Mês
+          <span>Mês</span>
           <select value={dados.mes} onChange={(e) => trocarMes(e.target.value)}>
             {meses.map((m) => <option key={m.valor} value={m.valor}>{m.nome}</option>)}
           </select>
@@ -151,7 +156,7 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
       </details>
 
         </div>
-        <div className="mateus-col">
+        <div className="mateus-col mateus-resumo">
           <SemanaHero semana={semanaAtual ?? semanas[semanas.length - 1]} />
           {encerrado(dados.mes, dados.hoje, dados.ciclo) && <SobraDoMes mes={dados.mes} sobra={sobraDoMes} />}
           <div className="cards three">
@@ -159,8 +164,8 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
             <div className="card"><span>Despesas</span><strong>{reais(t.despesas)}</strong></div>
             <div className={t.total < 0 ? "card alerta" : "card"}><span>Total</span><strong>{reais(t.total)}</strong><small>receitas − despesas</small></div>
           </div>
-      <section className="panel">
-        <h2>Semanas</h2>
+      <details className="panel semanas" ref={semanasRef}>
+        <summary><h2>Ver todas as semanas do mês</h2></summary>
         <div className="table-wrap">
           <table>
             <thead><tr><th>Semana</th><th className="amount">Cota</th><th className="amount">Sobra</th><th className="amount">Gastos e ajustes</th><th className="amount">Saldo</th></tr></thead>
@@ -183,7 +188,7 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
           Disponível no mês (receitas − despesas + flash) dividido pelas semanas, valor do início do mês. Mudança depois em despesas,
           complementos ou flash sai só da semana em que aconteceu; mudança nas receitas é repartida da semana em diante.
         </p>
-      </section>
+      </details>
 
         </div>
       </div>

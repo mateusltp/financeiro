@@ -15,7 +15,7 @@ export const metadata: Metadata = { title: "Mateus" };
 export default function MateusPage({ searchParams }: PageProps<"/mateus">) {
   return (
     <>
-      <header className="page-header">
+      <header className="page-header enxuto">
         <div className="eyebrow">Só você</div>
         <h1>Mateus</h1>
         <p className="muted">Receitas, despesas e flash do mês, lançados à mão. Mexeu num valor, as semanas se ajustam.</p>
