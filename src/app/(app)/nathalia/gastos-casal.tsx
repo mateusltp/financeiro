@@ -52,10 +52,10 @@ export async function GastosCasal({ mes, mesNathalia }: { mes: string; mesNathal
   );
 }
 
-// Compra mais recente primeiro, como na lista do cartão; no mesmo dia, a lançada por último. Sem data, no fim.
+// Ordem da data da compra, a mais recente por último; no mesmo dia, na ordem em que foi lançada. Sem data, no começo.
 function porData<T extends { data: string | null }>(itens: T[]): T[] {
   return itens.map((it, i) => ({ it, i }))
-    .sort((a, b) => (b.it.data ?? "").localeCompare(a.it.data ?? "") || b.i - a.i)
+    .sort((a, b) => (a.it.data ?? "").localeCompare(b.it.data ?? "") || a.i - b.i)
     .map((x) => x.it);
 }
 
