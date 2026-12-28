@@ -70,6 +70,8 @@ main { margin-left: 232px; max-width: 1720px; padding: 36px; }
 
 /* Cartões, formulários e tabelas (de legacy/Index.html) */
 label { display: grid; gap: 7px; font-size: 13px; font-weight: 600; min-width: 0; }
+/* Campos com rótulo (ex.: mês) com a mesma letra do mês da guia Nathalia; 16px também evita o zoom no iPhone */
+label > input, label > select { font-size: 16px; font-weight: 400; }
 .actions, .fields { display: flex; gap: 14px; align-items: end; flex-wrap: wrap; }
 .actions { margin: 0 0 16px; }
 .fields { margin: 18px 0; }
