@@ -7,11 +7,11 @@ import { dataDoDesconto } from "@/lib/nathalia/data-desconto";
 import { lerFechamentos } from "@/lib/fatura-aberta";
 import { inicioDoCiclo, mesAberto } from "@/lib/semanas";
 
-export type Decisao = { id: string; destino: "dividido" | "nathalia" | "mateus"; parcelas: number };
+export type Decisao = { id: string; destino: "dividido" | "nathalia" | "mateus"; parcelas: number; descricao?: string };
 type Resposta = { ok: true; lancados: number; descartados: number } | { ok: false; mensagem: string };
 
-// Quem paga cada compra das notificações (os valores vêm do banco, não da tela; o valor é o TOTAL da compra e as
-// parcelas, de 1 a 12, são escolhidas na tela). Mesmo caminho do chat, nas duas pontas:
+// Quem paga cada compra das notificações (os valores vêm do banco, não da tela; o valor é o TOTAL da compra; as
+// parcelas, de 1 a 12, e o nome, que pode ser editado, vêm da tela). Mesmo caminho do chat, nas duas pontas:
 // Cartão da Nathalia: soma a 1ª parcela na fatura aberta (a do mês, ou a do mês seguinte depois de "Fatura fechou")
 // e, se dividido, lança nos gastos do casal do mês seguinte ao da fatura (a metade do Mateus volta na semana).
 // Cartão do Mateus (não mexe na fatura): gastos do casal do mês seguinte ao em aberto (o "Fechou" vale para os
@@ -33,7 +33,9 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
     const d = decisoes.find((x) => x.id === n.id);
     if (!d) return [];
     const parcelas = Math.round(Number(d.parcelas));
-    return [{ id: n.id as string, cartao: n.cartao as "mateus" | "nathalia", data: String(n.data), descricao: n.descricao as string,
+    // Nome em branco volta para o que veio na notificação.
+    const nome = String(d.descricao ?? "").replace(/\s+/g, " ").trim().slice(0, 70);
+    return [{ id: n.id as string, cartao: n.cartao as "mateus" | "nathalia", data: String(n.data), descricao: nome || (n.descricao as string),
       valor: Number(n.valor), destino: d.destino, parcelas: parcelas >= 1 && parcelas <= 12 ? parcelas : 0 }];
   });
   const ruim = itens.find((n) => n.destino !== "mateus" && (!n.parcelas || n.valor < n.parcelas));

@@ -35,6 +35,7 @@ const PRAZO_DESFAZER = 6000;
 export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje: string }) {
   const router = useRouter();
   const [lista, setLista] = useState(pendentes);
+  const [nomes, setNomes] = useState<Record<string, string>>({}); // nome editado na tela
   const [destinos, setDestinos] = useState<Record<string, Destino>>({});
   const [parcelas, setParcelas] = useState<Record<string, number>>({});
   const [ocupado, setOcupado] = useState(false);
@@ -92,7 +93,7 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
     const soMateus = lista.filter((p) => destino(p.id) === "mateus");
     const lancar = lista.flatMap((p) => {
       const d = destino(p.id);
-      return d && d !== "mateus" ? [{ id: p.id, destino: d, parcelas: vezes(p.id) }] : [];
+      return d && d !== "mateus" ? [{ id: p.id, destino: d, parcelas: vezes(p.id), descricao: nomes[p.id] ?? p.descricao }] : [];
     });
     if (lancar.length) {
       setOcupado(true);
@@ -135,7 +136,11 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
                       <div className="nf-topo">
                         <span className="nf-avatar" aria-hidden="true">{p.descricao.charAt(0).toUpperCase()}</span>
                         <div className="nf-nome" title={p.texto}>
-                          <strong>{p.descricao}</strong>
+                          <textarea rows={2} maxLength={70} enterKeyHint="done" aria-label={`Nome da compra ${p.descricao}`}
+                            value={nomes[p.id] ?? p.descricao} disabled={ocupado}
+                            onChange={(e) => setNomes((x) => ({ ...x, [p.id]: e.target.value.replace(/[\r\n]+/g, " ") }))}
+                            // Enter só fecha o teclado.
+                            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
                           <small>Cartão {p.cartao === "nathalia" ? "Nathalia" : "Mateus"}</small>
                         </div>
                         <div className="nf-valor">
