@@ -47,7 +47,16 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
   const inicio = inicioDoCiclo(aberta, fechamentos);
   const total = { lancados: 0, descartados: 0 };
   const feitas: string[] = [];
+  // Recalcula as despesas uma vez por data de compra, não a cada compra (é a parte mais demorada).
+  let aRegistrar: string | null = null;
+  const registrar = async () => {
+    if (!aRegistrar) return;
+    const data = aRegistrar;
+    aRegistrar = null;
+    await registrarDespesas(supabase, hoje, data).catch((e) => console.error("Registrar despesas:", e));
+  };
   const falha = async (mensagem: string): Promise<Resposta> => {
+    await registrar(); // o que já foi lançado precisa entrar no histórico
     return { ok: false, mensagem: feitas.length ? `${mensagem} (${feitas.length} gravada(s) antes e já tirada(s) da lista)` : mensagem };
   };
 
@@ -60,6 +69,7 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
       total.descartados++; feitas.push(n.id);
       continue;
     }
+    if (aRegistrar && aRegistrar !== n.data) await registrar();
     let gasto: string | null = null;
     let casal: string | null = null;
 
@@ -93,11 +103,12 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
       casal = l.data as string;
     }
 
+    aRegistrar = n.data; // já lançada
     const v = await supabase.rpc("vincular_notificacao", { p_id: n.id, p_gasto: gasto, p_lancamento: casal, p_parcelas: n.parcelas });
     if (v.error) return falha(`"${n.descricao}" foi lançada, mas a lista não foi limpa: ${v.error.message}`);
     total.lancados++; feitas.push(n.id);
-    await registrarDespesas(supabase, hoje, n.data).catch((e) => console.error("Registrar despesas:", e));
   }
+  await registrar();
   return { ok: true, ...total };
 }
 

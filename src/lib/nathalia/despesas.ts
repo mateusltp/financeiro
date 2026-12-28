@@ -64,22 +64,29 @@ export async function despesasDoMes(supabase: SupabaseClient, mes: string): Prom
 // dataCompra: compra de notificação (salva ou excluída): no mês corrente a mudança vale na semana da compra.
 export async function registrarDespesas(supabase: SupabaseClient, hoje: string, dataCompra?: string | null): Promise<string[]> {
   const mesAtual = hoje.slice(0, 7);
-  const gravados: string[] = [];
   const fechamentos = await lerFechamentos(supabase);
   // O do calendário (onde caem as contas das compras do cartão dele), o em aberto e o seguinte.
   const aberto = mesAberto(fechamentos);
-  for (const mes of new Set([mesAtual, aberto, somarMeses(aberto, 1)])) {
-    await registrarMateus(supabase, mes, hoje);
+  // Cada mês é independente dos outros: todos ao mesmo tempo. allSettled espera todos terminarem antes de acusar erro.
+  const meses = [...new Set([mesAtual, aberto, somarMeses(aberto, 1)])];
+  const resultados = await Promise.allSettled(meses.map(async (mes) => {
     const data = dataDoDesconto(dataCompra, hoje, inicioDoCiclo(mes, fechamentos));
-    const atual = await despesasDoMes(supabase, mes);
-    if (atual === null) continue;
-    const { data: ultimo, error } = await supabase.from("despesas_historico").select("valor, credito_cartao")
-      .eq("mes", mes).order("id", { ascending: false }).limit(1).maybeSingle();
+    const [atual, ultimoQ] = await Promise.all([
+      despesasDoMes(supabase, mes),
+      supabase.from("despesas_historico").select("valor, credito_cartao")
+        .eq("mes", mes).order("id", { ascending: false }).limit(1).maybeSingle(),
+      registrarMateus(supabase, mes, hoje),
+    ]);
+    if (atual === null) return null;
+    const { data: ultimo, error } = ultimoQ;
     if (error) throw new Error(`Histórico de despesas: ${error.message}`);
-    if (ultimo && Number(ultimo.valor) === atual.valor && Number(ultimo.credito_cartao) === atual.credito) continue;
+    if (ultimo && Number(ultimo.valor) === atual.valor && Number(ultimo.credito_cartao) === atual.credito) return null;
     const ins = await supabase.from("despesas_historico").insert({ mes, data, valor: atual.valor, credito_cartao: atual.credito });
     if (ins.error) throw new Error(`Histórico de despesas: ${ins.error.message}`);
-    gravados.push(mes);
-  }
-  return gravados;
+    return mes;
+  }));
+  return resultados.flatMap((r) => {
+    if (r.status === "rejected") throw r.reason;
+    return r.value ? [r.value] : [];
+  });
 }
