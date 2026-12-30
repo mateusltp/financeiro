@@ -10,10 +10,14 @@ export async function aluguelDaCasa(supabase: SupabaseClient, mes: string): Prom
     supabase.from("casa_despesa").select("descricao, valor").eq("mes", bloco),
   ]);
   if (casa.error || despesas.error) throw new Error((casa.error ?? despesas.error)!.message);
-  if (casa.data?.parte_mateus == null) return null;
+  return calcularAluguel(casa.data?.parte_mateus, despesas.data ?? []);
+}
+
+export function calcularAluguel(parte: number | string | null | undefined, despesas: { descricao: string; valor: number | string }[]): number | null {
+  if (parte == null) return null;
   // Com compras lançadas, o banco já grava a soma delas na despesa "Mercado".
-  const mercado = (despesas.data ?? [])
+  const mercado = despesas
     .filter((d) => d.descricao.trim().toLowerCase() === "mercado")
     .reduce((t, d) => t + Number(d.valor), 0);
-  return Number(casa.data.parte_mateus) - mercado;
+  return Number(parte) - mercado;
 }

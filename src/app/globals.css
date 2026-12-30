@@ -416,3 +416,22 @@ details.mateus-bloco[open] > summary { margin-bottom: 12px; }
   .mateus-resumo > .cards .card strong { font-size: 14px; letter-spacing: -.4px; margin: 3px 0 0; }
   .mateus-resumo > .cards .card small { font-size: 10px; margin-top: 3px; }
 }
+
+/* Guia Pagamentos */
+.pagamentos { max-width: 760px; }
+.pagamentos > .panel { margin-bottom: 16px; }
+.pag-resumo.cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pag-titulo { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.pag-lista { list-style: none; margin: 8px 0 0; padding: 0; }
+.pag-lista li { border-top: 1px solid #e2e8ef; }
+.pag-lista label { display: flex; flex-direction: row; align-items: center; gap: 12px; min-height: 48px; padding: 8px 0; margin: 0; cursor: pointer; }
+.pag-lista input[type="checkbox"] { width: 22px; height: 22px; flex: none; margin: 0; padding: 0; accent-color: #087c66; }
+.pag-nome { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.pag-nome small { display: block; font-size: 11px; font-weight: 400; color: #748194; }
+.pag-nome small.negative { color: #a43732; }
+.pag-valor { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pag-lista li.pago .pag-nome, .pag-lista li.pago .pag-valor { color: #8a96a5; }
+.pag-lista li.pago .pag-valor { text-decoration: line-through; }
+@media (max-width: 700px) {
+  .pag-resumo .card strong { font-size: 14px; letter-spacing: -.4px; }
+}
