@@ -458,3 +458,9 @@ nav button.nav-mais-menu { display: none; }
 
 /* Contas: mês em que as contas são pagas. */
 .contas-pagamento { margin: 0 0 12px; font-size: 1.05rem; }
+
+/* Menu lateral: Pagamentos e Contas como subitens de Mateus (no celular continuam no "Mais"). */
+@media (min-width: 701px) {
+  nav a.nav-sub { margin-left: 22px; padding-top: 9px; padding-bottom: 9px; font-size: 13px; }
+  nav a.nav-sub-fechado { display: none; }
+}

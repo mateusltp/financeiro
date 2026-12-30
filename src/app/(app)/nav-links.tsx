@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 // A guia "+" (chat, /chat) saiu do menu em 2026-12-30 (sem uso). A página continua existindo.
-type ItemNav = { href: string; icon: string; label: string; curto?: string };
+type ItemNav = { href: string; icon: string; label: string; curto?: string; sub?: boolean };
 const LINKS: ItemNav[] = [
   { href: "/nathalia", icon: "N", label: "Nathalia" },
   { href: "/casa", icon: "C", label: "Casa" },
@@ -15,8 +15,8 @@ const LINKS: ItemNav[] = [
 // Mateus, Pagamentos, Contas e Configurações: só o Mateus. A bolinha verde da guia Notificações mostra quantas compras esperam.
 const SO_MATEUS: ItemNav[] = [
   { href: "/mateus", icon: "M", label: "Mateus" },
-  { href: "/pagamentos", icon: "✓", label: "Pagamentos", curto: "Pagar" },
-  { href: "/contas", icon: "$", label: "Contas" },
+  { href: "/pagamentos", icon: "✓", label: "Pagamentos", curto: "Pagar", sub: true },
+  { href: "/contas", icon: "$", label: "Contas", sub: true },
   { href: "/configuracoes", icon: "⚙", label: "Configurações", curto: "Config." },
 ];
 
@@ -26,13 +26,15 @@ export function NavLinks({ mateus = false, pendentes = 0 }: { mateus?: boolean; 
   // No celular o menu do Mateus não cabe: o que passa de Nathalia, Casa e Avisos vai para o "Mais".
   const noMais = (href: string) => mateus && !["/nathalia", "/casa", "/notificacoes"].includes(href);
   const [aberto, setAberto] = useState(false);
+  // No menu lateral, Pagamentos e Contas ficam dentro de Mateus: só aparecem quando se está em uma das três.
+  const emMateus = ["/mateus", "/pagamentos", "/contas"].some((p) => pathname.startsWith(p));
   return (
     <nav aria-label="Painéis financeiros">
       {links.map((link) => (
         <Link
           key={link.href}
           href={link.href}
-          className={[noMais(link.href) && "nav-extra", aberto && "aberto"].filter(Boolean).join(" ") || undefined}
+          className={[link.sub && "nav-sub", link.sub && !emMateus && "nav-sub-fechado", noMais(link.href) && "nav-extra", aberto && "aberto"].filter(Boolean).join(" ") || undefined}
           onClick={() => setAberto(false)}
           aria-current={pathname.startsWith(link.href) ? "page" : undefined}
         >
