@@ -83,3 +83,4 @@ Leia esses arquivos antes de desenhar qualquer coisa. Eles são a especificaçã
 - Nunca publique, faça deploy, apague dados ou rode comandos destrutivos sem pedir antes.
 - Antes de gravar no banco algo vindo de IA ou de upload, mostre uma prévia e peça confirmação.
 - Teste localmente (`npm run dev`) antes de pedir para publicar.
+  - **Guia + escondida** (2026-12-30): o chat saiu do menu (sem uso); `/chat` e `/api/chat` continuam no código. No celular o menu do Mateus é Nathalia, Casa, Avisos e Mais.

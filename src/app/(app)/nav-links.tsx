@@ -4,12 +4,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
-// "+" (Adicionar) fica no meio: no celular vira o botão redondo em destaque na barra de baixo.
-type ItemNav = { href: string; icon: string; label: string; curto?: string; classe?: string };
+// A guia "+" (chat, /chat) saiu do menu em 2026-12-30 (sem uso). A página continua existindo.
+type ItemNav = { href: string; icon: string; label: string; curto?: string };
 const LINKS: ItemNav[] = [
   { href: "/nathalia", icon: "N", label: "Nathalia" },
   { href: "/casa", icon: "C", label: "Casa" },
-  { href: "/chat", icon: "+", label: "Adicionar", classe: "nav-mais" },
   { href: "/notificacoes", icon: "🔔", label: "Notificações", curto: "Avisos" },
   { href: "/fatura", icon: "F", label: "Fatura" },
 ];
@@ -24,8 +23,8 @@ const SO_MATEUS: ItemNav[] = [
 export function NavLinks({ mateus = false, pendentes = 0 }: { mateus?: boolean; pendentes?: number }) {
   const pathname = usePathname();
   const links = mateus ? [...LINKS, ...SO_MATEUS] : LINKS;
-  // No celular o menu do Mateus não cabe: o que passa de Nathalia, Casa, + e Avisos vai para o "Mais".
-  const noMais = (href: string) => mateus && !["/nathalia", "/casa", "/chat", "/notificacoes"].includes(href);
+  // No celular o menu do Mateus não cabe: o que passa de Nathalia, Casa e Avisos vai para o "Mais".
+  const noMais = (href: string) => mateus && !["/nathalia", "/casa", "/notificacoes"].includes(href);
   const [aberto, setAberto] = useState(false);
   return (
     <nav aria-label="Painéis financeiros">
@@ -33,7 +32,7 @@ export function NavLinks({ mateus = false, pendentes = 0 }: { mateus?: boolean; 
         <Link
           key={link.href}
           href={link.href}
-          className={[link.classe, noMais(link.href) && "nav-extra", aberto && "aberto"].filter(Boolean).join(" ") || undefined}
+          className={[noMais(link.href) && "nav-extra", aberto && "aberto"].filter(Boolean).join(" ") || undefined}
           onClick={() => setAberto(false)}
           aria-current={pathname.startsWith(link.href) ? "page" : undefined}
         >
