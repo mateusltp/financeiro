@@ -4,8 +4,8 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, mesLongo, somarMeses } from "@/lib/datas";
-import { calcularAluguel } from "@/lib/mateus/aluguel";
-import { mesAPagar, montarContas, tudoPago } from "@/lib/mateus/pagamentos";
+import { carregarPagamentos, type MesDePagamento } from "@/lib/mateus/contas-do-mes";
+import { mesAPagar } from "@/lib/mateus/pagamentos";
 import { ListaPagamentos } from "./lista";
 
 export const metadata: Metadata = { title: "Pagamentos" };
@@ -40,31 +40,14 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/pagamentos">["
   const pedido = typeof params.mes === "string" ? params.mes : "";
   const mes = meses.includes(pedido) ? pedido : atual;
 
-  // Lê todos os meses de uma vez, para marcar no seletor os que já estão pagos.
-  // As despesas da casa do mês M ficam nas contas de M+1 (a mesma regra do Aluguel da guia Mateus).
-  const [itensQ, casaQ, parteQ, pagosQ, faturaQ] = await Promise.all([
-    supabase.from("mateus_item").select("mes, descricao, valor").eq("secao", "despesa").in("mes", meses).order("ordem"),
-    supabase.from("casa_despesa").select("mes, descricao, valor").in("mes", meses.map((m) => somarMeses(m, 1))).order("ordem"),
-    supabase.from("casa_mes").select("mes, parte_mateus").in("mes", meses.map((m) => somarMeses(m, 1))),
-    supabase.from("pagamento").select("mes, origem, chave, valor_pago, pago_em").in("mes", meses),
-    supabase.from("resumo_mes").select("mes, fatura_atual").in("mes", meses),
-  ]);
-  const erro = itensQ.error ?? casaQ.error ?? parteQ.error ?? pagosQ.error ?? faturaQ.error;
-  if (erro) return <p className="notice" data-error="true" role="alert">Não foi possível carregar: {erro.message}</p>;
-
-  function contasDo(m: string) {
-    const casa = (casaQ.data ?? []).filter((d) => d.mes === somarMeses(m, 1));
-    const aluguel = calcularAluguel(parteQ.data?.find((c) => c.mes === somarMeses(m, 1))?.parte_mateus, casa);
-    // O Aluguel da guia Mateus é automático: vale o calculado, mesmo que o mês tenha sido salvo antes de ele mudar.
-    const itens = (itensQ.data ?? []).filter((i) => i.mes === m).map((i) =>
-      aluguel != null && i.descricao.trim().toLowerCase() === "aluguel" ? { ...i, valor: aluguel } : i);
-    const fatura = Number(faturaQ.data?.find((r) => r.mes === m)?.fatura_atual ?? 0);
-    return montarContas(itens, casa, (pagosQ.data ?? []).filter((p) => p.mes === m), fatura);
+  let dados: MesDePagamento[];
+  try {
+    dados = await carregarPagamentos(supabase, meses);
+  } catch (e) {
+    return <p className="notice" data-error="true" role="alert">Não foi possível carregar: {e instanceof Error ? e.message : String(e)}</p>;
   }
-
-  const contas = contasDo(mes);
-  const opcoes = meses.map((m) => ({ valor: m, nome: mesLongo(m), pago: salvos.includes(m) && tudoPago(contasDo(m)) }));
-  const temCasa = (casaQ.data ?? []).some((d) => d.mes === somarMeses(mes, 1));
+  const { contas, temCasa } = dados.find((d) => d.mes === mes)!;
+  const opcoes = dados.map((d) => ({ valor: d.mes, nome: mesLongo(d.mes), pago: d.pago }));
   return (
     <>
       {!salvos.includes(mes) && (

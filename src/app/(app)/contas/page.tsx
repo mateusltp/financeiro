@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, mesLongo, somarMeses } from "@/lib/datas";
+import { carregarPagamentos } from "@/lib/mateus/contas-do-mes";
+import { mesAPagar } from "@/lib/mateus/pagamentos";
 import { EditorContas, type DadosMes } from "./editor";
 
 export const metadata: Metadata = { title: "Contas" };
@@ -45,9 +47,17 @@ async function Contas({ searchParams }: { searchParams: PageProps<"/contas">["se
   // Meses que existem, mais o seguinte ao último (para criar) e o que a Nathalia paga agora.
   const ultimo = mesesCasa.at(-1) ?? atual;
   const meses = [...new Set([...mesesCasa, ...(gastosQ.data ?? []).map((m) => m.mes as string),
-    somarMeses(ultimo, 1), somarMeses(atual, 1)])].sort().reverse();
+    somarMeses(ultimo, 1), somarMeses(atual, 1)])];
   const pedido = typeof params.mes === "string" ? params.mes : "";
-  const mes = meses.includes(pedido) ? pedido : somarMeses(atual, 1);
+  // Abre nas contas do mês que vem. Com os gastos já pagos (guia Pagamentos), passa para as seguintes:
+  // pagos os de dezembro, abre em fevereiro, onde entram os gastos de janeiro.
+  const aPagar = mesAPagar(hojeSP());
+  const pago = await carregarPagamentos(supabase, [aPagar]).then(([m]) => m.pago).catch(() => false);
+  const depoisDoPago = somarMeses(aPagar, 2);
+  const padrao = pago && depoisDoPago > somarMeses(atual, 1) ? depoisDoPago : somarMeses(atual, 1);
+  if (!meses.includes(padrao)) meses.push(padrao);
+  meses.sort().reverse();
+  const mes = meses.includes(pedido) ? pedido : padrao;
 
   const dados = await carregarMes(supabase, mes, mesesCasa);
   if ("erro" in dados) return <p className="notice" data-error="true">{dados.erro}</p>;
