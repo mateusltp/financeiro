@@ -5,9 +5,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, mesLongo, somarMeses } from "@/lib/datas";
 import { calcularAluguel } from "@/lib/mateus/aluguel";
-import { montarContas, tudoPago } from "@/lib/mateus/pagamentos";
-import { lerFechamentos } from "@/lib/fatura-aberta";
-import { mesAberto } from "@/lib/semanas";
+import { mesAPagar, montarContas, tudoPago } from "@/lib/mateus/pagamentos";
 import { ListaPagamentos } from "./lista";
 
 export const metadata: Metadata = { title: "Pagamentos" };
@@ -18,7 +16,7 @@ export default function PagamentosPage({ searchParams }: PageProps<"/pagamentos"
       <header className="page-header enxuto">
         <div className="eyebrow">Só você</div>
         <h1>Pagamentos</h1>
-        <p className="muted">Suas despesas do mês e as da casa. Marque o que já foi pago.</p>
+        <p className="muted">Gastos do mês, suas despesas e as da casa, pagos na virada para o mês seguinte.</p>
       </header>
       <Suspense fallback={<p className="muted">Carregando...</p>}>
         <Guia searchParams={searchParams} />
@@ -37,7 +35,7 @@ async function Guia({ searchParams }: { searchParams: PageProps<"/pagamentos">["
   const mesesQ = await supabase.from("mateus_mes").select("mes").order("mes");
   if (mesesQ.error) return <p className="notice" data-error="true" role="alert">Não foi possível carregar: {mesesQ.error.message}</p>;
   const salvos = (mesesQ.data ?? []).map((m) => m.mes as string);
-  const atual = mesAberto(await lerFechamentos(supabase));
+  const atual = mesAPagar(hojeSP());
   const meses = [...new Set([...salvos, atual])].sort().reverse();
   const pedido = typeof params.mes === "string" ? params.mes : "";
   const mes = meses.includes(pedido) ? pedido : atual;

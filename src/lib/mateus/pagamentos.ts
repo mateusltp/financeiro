@@ -1,4 +1,5 @@
 // Guia Pagamentos: junta as despesas da guia Mateus (mês M) com as despesas da casa (contas de M+1).
+import { somarMeses } from "@/lib/datas";
 import { reais } from "@/lib/dinheiro";
 
 export type Origem = "mateus" | "casa";
@@ -7,6 +8,12 @@ export type Conta = { origem: Origem; chave: string; nome: string; valor: number
 export const quitada = (c: Conta) => c.pago !== null && c.pago.valor === c.valor;
 // Mês pago: tem contas e todas estão marcadas com o valor de hoje.
 export const tudoPago = (contas: Conta[]) => contas.length > 0 && contas.every(quitada);
+
+// Os gastos do mês M são pagos no dia 30 ou 01 seguinte: a guia abre em M do dia 25 de M até o dia 24 de M+1.
+export function mesAPagar(hoje: string): string {
+  const mes = hoje.slice(0, 7);
+  return Number(hoje.slice(8)) >= 25 ? mes : somarMeses(mes, -1);
+}
 
 export const chaveConta = (nome: string) => nome.trim().toLowerCase();
 

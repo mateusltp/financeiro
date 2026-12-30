@@ -46,7 +46,7 @@ export function ListaPagamentos({ mes, meses, contas, salvo, hoje }: { mes: stri
     <div className="pagamentos">
       <div className="actions">
         <label>
-          <span>Mês</span>
+          <span>Gastos de</span>
           <select value={mes} onChange={(e) => router.push(`/pagamentos?mes=${e.target.value}`)}>
             {meses.map((m) => (
               <option key={m.valor} value={m.valor}>
