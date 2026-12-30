@@ -51,8 +51,14 @@ async function Contas({ searchParams }: { searchParams: PageProps<"/contas">["se
   const pedido = typeof params.mes === "string" ? params.mes : "";
   // Abre nas contas do mês que vem. Com os gastos já pagos (guia Pagamentos), passa para as seguintes:
   // pagos os de dezembro, abre em fevereiro, onde entram os gastos de janeiro.
+  // Só os meses com algum check podem estar pagos. As contas do mês B são os gastos de B-1.
+  const marcadosQ = await supabase.from("pagamento").select("mes");
+  const marcados = [...new Set((marcadosQ.data ?? []).map((p) => p.mes as string))];
+  const pagos = new Set(await carregarPagamentos(supabase, marcados)
+    .then((l) => l.filter((m) => m.pago).map((m) => m.mes))
+    .catch(() => []));
   const aPagar = mesAPagar(hojeSP());
-  const pago = await carregarPagamentos(supabase, [aPagar]).then(([m]) => m.pago).catch(() => false);
+  const pago = pagos.has(aPagar);
   const depoisDoPago = somarMeses(aPagar, 2);
   const padrao = pago && depoisDoPago > somarMeses(atual, 1) ? depoisDoPago : somarMeses(atual, 1);
   if (!meses.includes(padrao)) meses.push(padrao);
@@ -61,7 +67,7 @@ async function Contas({ searchParams }: { searchParams: PageProps<"/contas">["se
 
   const dados = await carregarMes(supabase, mes, mesesCasa);
   if ("erro" in dados) return <p className="notice" data-error="true">{dados.erro}</p>;
-  const opcoes = meses.map((m) => ({ valor: m, nome: mesLongo(m) + (mesesCasa.includes(m) ? "" : " (novo)") }));
+  const opcoes = meses.map((m) => ({ valor: m, nome: mesLongo(m) + (mesesCasa.includes(m) ? "" : " (novo)") + (pagos.has(somarMeses(m, -1)) ? " (pago)" : "") }));
   return <EditorContas key={`${mes}|${dados.versao}`} dados={dados} meses={opcoes} />;
 }
 
