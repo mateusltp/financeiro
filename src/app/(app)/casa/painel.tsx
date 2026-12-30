@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { hojeSP, mesCurto, mesLongo, somarMeses } from "@/lib/datas";
 import { reais } from "@/lib/dinheiro";
 import { SeletorMesCasa } from "./seletor-mes";
+import { contasAbertas, mesesPagos } from "@/lib/mateus/contas-do-mes";
 import { Barras } from "../barras";
 import { Card, Erro } from "../ui";
 
@@ -25,12 +26,14 @@ export async function PainelCasa({ searchParams }: { searchParams: Promise<Recor
   const meses = mesesCasa;
   if (!meses.length) return <p className="notice">Nenhum mês cadastrado ainda.</p>;
 
-  // Abre no mês seguinte ao vigente: as compras de agora caem nas contas do mês que vem.
+  // Abre como a tela Contas: no mês seguinte ao vigente (as compras de agora caem nas contas do mês que vem) ou,
+  // com os gastos já pagos, no outro. Mês ainda não salvo na tela Contas não existe aqui: fica no último até lá.
   const atual = hojeSP().slice(0, 7);
-  const seguinte = somarMeses(atual, 1);
+  const abertas = contasAbertas(await mesesPagos(supabase), hojeSP());
   const pedido = typeof params.mes === "string" ? params.mes : "";
   const mes = meses.includes(pedido) ? pedido
-    : meses.includes(seguinte) ? seguinte
+    : meses.includes(abertas) ? abertas
+    : meses.includes(somarMeses(atual, 1)) ? somarMeses(atual, 1)
     : meses.includes(atual) ? atual : meses[0];
 
   const link = (v: Visao) => `/casa?mes=${mes}&visao=${v}`;

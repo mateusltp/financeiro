@@ -3,8 +3,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { hojeSP, mesLongo, somarMeses } from "@/lib/datas";
-import { carregarPagamentos } from "@/lib/mateus/contas-do-mes";
-import { mesAPagar } from "@/lib/mateus/pagamentos";
+import { contasAbertas, mesesPagos } from "@/lib/mateus/contas-do-mes";
 import { EditorContas, type DadosMes } from "./editor";
 
 export const metadata: Metadata = { title: "Contas" };
@@ -49,18 +48,8 @@ async function Contas({ searchParams }: { searchParams: PageProps<"/contas">["se
   const meses = [...new Set([...mesesCasa, ...(gastosQ.data ?? []).map((m) => m.mes as string),
     somarMeses(ultimo, 1), somarMeses(atual, 1)])];
   const pedido = typeof params.mes === "string" ? params.mes : "";
-  // Abre nas contas do mês que vem. Com os gastos já pagos (guia Pagamentos), passa para as seguintes:
-  // pagos os de dezembro, abre em fevereiro, onde entram os gastos de janeiro.
-  // Só os meses com algum check podem estar pagos. As contas do mês B são os gastos de B-1.
-  const marcadosQ = await supabase.from("pagamento").select("mes");
-  const marcados = [...new Set((marcadosQ.data ?? []).map((p) => p.mes as string))];
-  const pagos = new Set(await carregarPagamentos(supabase, marcados)
-    .then((l) => l.filter((m) => m.pago).map((m) => m.mes))
-    .catch(() => []));
-  const aPagar = mesAPagar(hojeSP());
-  const pago = pagos.has(aPagar);
-  const depoisDoPago = somarMeses(aPagar, 2);
-  const padrao = pago && depoisDoPago > somarMeses(atual, 1) ? depoisDoPago : somarMeses(atual, 1);
+  const pagos = await mesesPagos(supabase);
+  const padrao = contasAbertas(pagos, hojeSP());
   if (!meses.includes(padrao)) meses.push(padrao);
   meses.sort().reverse();
   const mes = meses.includes(pedido) ? pedido : padrao;

@@ -2,7 +2,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { somarMeses } from "@/lib/datas";
 import { calcularAluguel } from "@/lib/mateus/aluguel";
-import { montarContas, tudoPago, type Conta } from "@/lib/mateus/pagamentos";
+import { mesAPagar, montarContas, tudoPago, type Conta } from "@/lib/mateus/pagamentos";
 
 export type MesDePagamento = { mes: string; contas: Conta[]; temCasa: boolean; salvo: boolean; pago: boolean };
 
@@ -32,4 +32,26 @@ export async function carregarPagamentos(supabase: SupabaseClient, meses: string
     const salvo = (mesesQ.data ?? []).some((m) => m.mes === mes);
     return { mes, contas, temCasa: casa.length > 0, salvo, pago: salvo && tudoPago(contas) };
   });
+}
+
+// Meses de gastos já quitados. Só os que têm algum check podem estar. Para quem não é o Mateus o banco não devolve
+// nenhum check, então o resultado é vazio. Com erro, também: a marcação não pode derrubar as telas que a consultam.
+export async function mesesPagos(supabase: SupabaseClient): Promise<Set<string>> {
+  try {
+    const { data, error } = await supabase.from("pagamento").select("mes");
+    if (error) return new Set();
+    const marcados = [...new Set((data ?? []).map((p) => p.mes as string))];
+    return new Set((await carregarPagamentos(supabase, marcados)).filter((m) => m.pago).map((m) => m.mes));
+  } catch {
+    return new Set();
+  }
+}
+
+// Em que contas as guias Contas e Casa abrem: as do mês que vem. Com os gastos já pagos, passam para as seguintes
+// (pagos os de dezembro, fevereiro, onde entram os gastos de janeiro).
+export function contasAbertas(pagos: Set<string>, hoje: string): string {
+  const seguinte = somarMeses(hoje.slice(0, 7), 1);
+  const aPagar = mesAPagar(hoje);
+  const depoisDoPago = somarMeses(aPagar, 2);
+  return pagos.has(aPagar) && depoisDoPago > seguinte ? depoisDoPago : seguinte;
 }
