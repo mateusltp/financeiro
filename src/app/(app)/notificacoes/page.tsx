@@ -10,8 +10,7 @@ export const metadata: Metadata = { title: "Notificações" };
 export default function NotificacoesPage() {
   return (
     <>
-      <header className="page-header compacto">
-        <div className="eyebrow">Compras do banco</div>
+      <header className="page-header">
         <h1>Notificações</h1>
       </header>
       <Suspense fallback={<p className="muted">Carregando...</p>}>

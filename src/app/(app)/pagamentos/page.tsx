@@ -13,10 +13,8 @@ export const metadata: Metadata = { title: "Pagamentos" };
 export default function PagamentosPage({ searchParams }: PageProps<"/pagamentos">) {
   return (
     <>
-      <header className="page-header enxuto">
-        <div className="eyebrow">Só você</div>
+      <header className="page-header">
         <h1>Pagamentos</h1>
-        <p className="muted">Gastos do mês, suas despesas e as da casa, pagos na virada para o mês seguinte.</p>
       </header>
       <Suspense fallback={<p className="muted">Carregando...</p>}>
         <Guia searchParams={searchParams} />

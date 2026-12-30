@@ -40,7 +40,25 @@ export function ListaPagamentos({ mes, meses, contas, salvo, hoje }: { mes: stri
   // Pago é o valor marcado: se a conta aumentou depois, a diferença continua faltando.
   const pago = lista.reduce((t, c) => t + (c.pago?.valor ?? 0), 0);
   const total = soma(lista);
-  const abertas = lista.filter((c) => !quitada(c)).length;
+  const abertas = lista.filter((c) => !quitada(c));
+  const pagas = lista.filter(quitada);
+
+  const linha = (c: Conta) => (
+    <li key={`${c.origem}|${c.chave}`} className={quitada(c) ? "pago" : undefined}>
+      <label>
+        <input type="checkbox" checked={c.pago !== null} onChange={(e) => alternar(c, e.target.checked)} />
+        <span className="pag-nome">
+          {c.nome}
+          {c.detalhe && <small>{c.detalhe}</small>}
+          {c.pago && quitada(c) && <small>{c.origem === "casa" ? "casa · " : ""}pago em {dataBR(c.pago.data)}</small>}
+          {c.pago && !quitada(c) && (
+            <small className="negative">o valor mudou: você marcou {reais(c.pago.valor)}. Desmarque e marque de novo depois de acertar.</small>
+          )}
+        </span>
+        <span className="pag-valor">{reais(c.valor)}</span>
+      </label>
+    </li>
+  );
 
   return (
     <div className="pagamentos">
@@ -57,41 +75,32 @@ export function ListaPagamentos({ mes, meses, contas, salvo, hoje }: { mes: stri
         </label>
       </div>
 
-      <div className="cards three pag-resumo">
-        <div className="card"><span>Total</span><strong>{reais(total)}</strong></div>
-        <div className="card"><span>Pago</span><strong>{reais(pago)}</strong></div>
-        <div className="card featured"><span>Falta pagar</span><strong>{reais(total - pago)}</strong><small>{abertas === 0 ? "tudo em dia" : `${abertas} conta(s)`}</small></div>
+      <div className="card featured pag-resumo">
+        <span>Falta pagar</span>
+        <strong>{reais(total - pago)}</strong>
+        <progress value={Math.max(0, Math.min(pago, total))} max={total || 1} aria-label="Quanto já foi pago" />
+        <small>pago {reais(pago)} de {reais(total)}</small>
       </div>
 
       {erro && <p className="notice" data-error="true" role="alert">{erro}</p>}
 
       {GRUPOS.map((g) => {
-        const itens = lista.filter((c) => c.origem === g.origem);
+        const itens = abertas.filter((c) => c.origem === g.origem);
         if (!itens.length) return null;
         return (
           <section className="panel" key={g.origem}>
             <div className="pag-titulo"><h2>{g.titulo}</h2><b>{reais(soma(itens))}</b></div>
-            <ul className="pag-lista">
-              {itens.map((c) => (
-                <li key={c.chave} className={quitada(c) ? "pago" : undefined}>
-                  <label>
-                    <input type="checkbox" checked={c.pago !== null} onChange={(e) => alternar(c, e.target.checked)} />
-                    <span className="pag-nome">
-                      {c.nome}
-                      {c.detalhe && <small>{c.detalhe}</small>}
-                      {c.pago && quitada(c) && <small>pago em {dataBR(c.pago.data)}</small>}
-                      {c.pago && !quitada(c) && (
-                        <small className="negative">o valor mudou: você marcou {reais(c.pago.valor)}. Desmarque e marque de novo depois de acertar.</small>
-                      )}
-                    </span>
-                    <span className="pag-valor">{reais(c.valor)}</span>
-                  </label>
-                </li>
-              ))}
-            </ul>
+            <ul className="pag-lista">{itens.map(linha)}</ul>
           </section>
         );
       })}
+
+      {pagas.length > 0 && (
+        <details className="panel pag-pagas">
+          <summary><h2>Pagas ({pagas.length})</h2></summary>
+          <ul className="pag-lista">{pagas.map(linha)}</ul>
+        </details>
+      )}
     </div>
   );
 }

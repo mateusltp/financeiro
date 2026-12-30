@@ -11,8 +11,7 @@ export const metadata: Metadata = { title: "Adicionar" };
 export default function AdicionarPage() {
   return (
     <>
-      <header className="page-header compacto">
-        <div className="eyebrow">Lançamento rápido</div>
+      <header className="page-header">
         <h1>Adicionar</h1>
       </header>
       {/* Importar print da fatura escondido por enquanto (as compras chegam pelas notificações). Para voltar:

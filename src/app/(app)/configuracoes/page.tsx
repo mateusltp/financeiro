@@ -9,9 +9,7 @@ export default function ConfiguracoesPage() {
   return (
     <>
       <header className="page-header">
-        <div className="eyebrow">Só para o Mateus</div>
         <h1>Configurações</h1>
-        <p className="muted">Baixar um backup do banco. As contas da casa são editadas na tela Contas.</p>
       </header>
       <Suspense fallback={<p className="muted">Carregando...</p>}>
         <SoMateus />

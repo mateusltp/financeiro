@@ -44,7 +44,8 @@ nav a[aria-current="page"] .nav-icon { background: #ccebdc; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .sidebar-foot { margin-top: auto; font-size: 12px; color: #7a8796; padding: 12px; line-height: 1.7; display: grid; gap: 10px; }
 main { margin-left: 232px; max-width: 1720px; padding: 36px; }
-.page-header { margin-bottom: 28px; }
+.page-header { margin-bottom: 18px; }
+.page-header h1 { margin: 0; }
 .page-header p { margin: 0; }
 
 .login { min-height: 100vh; display: grid; place-items: center; padding: 20px; }
@@ -420,7 +421,13 @@ details.mateus-bloco[open] > summary { margin-bottom: 12px; }
 /* Guia Pagamentos */
 .pagamentos { max-width: 760px; }
 .pagamentos > .panel { margin-bottom: 16px; }
-.pag-resumo.cards.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pag-resumo { margin: 16px 0; }
+.pag-resumo progress { display: block; width: 100%; height: 8px; margin: 10px 0 8px; border: 0; border-radius: 5px; overflow: hidden; appearance: none; background: rgba(255, 255, 255, .25); }
+.pag-resumo progress::-webkit-progress-bar { background: rgba(255, 255, 255, .25); }
+.pag-resumo progress::-webkit-progress-value { background: white; }
+.pag-resumo progress::-moz-progress-bar { background: white; }
+.pag-pagas > summary { cursor: pointer; }
+.pag-pagas > summary h2 { display: inline; }
 .pag-titulo { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .pag-lista { list-style: none; margin: 8px 0 0; padding: 0; }
 .pag-lista li { border-top: 1px solid #e2e8ef; }
@@ -432,6 +439,27 @@ details.mateus-bloco[open] > summary { margin-bottom: 12px; }
 .pag-valor { font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pag-lista li.pago .pag-nome, .pag-lista li.pago .pag-valor { color: #8a96a5; }
 .pag-lista li.pago .pag-valor { text-decoration: line-through; }
+
+/* "?" de ajuda */
+.titulo-ajuda { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ajuda > summary { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid #d5dfe6; background: white; color: #677789; font-size: 13px; font-weight: 700; cursor: pointer; list-style: none; }
+.ajuda > summary::-webkit-details-marker { display: none; }
+.ajuda[open] { flex-basis: 100%; }
+.ajuda > p { margin: 8px 0; font-size: 12px; line-height: 1.6; color: #677789; }
+
+/* Menu "Mais" (só no celular) */
+nav button.nav-mais-menu { display: none; }
 @media (max-width: 700px) {
-  .pag-resumo .card strong { font-size: 14px; letter-spacing: -.4px; }
+  nav button.nav-mais-menu { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 5px 2px; border: 0; background: none; border-radius: 10px; color: #677789; font: inherit; font-size: 10.5px; font-weight: 650; min-height: 0; }
+  nav button.nav-mais-menu[aria-current="page"] { background: #e7f5ef; color: #087259; }
+  nav a.nav-extra { display: none; }
+  .nav-fundo { position: fixed; inset: 0 0 calc(78px + env(safe-area-inset-bottom)); }
+  nav a.nav-extra.aberto { display: flex; position: fixed; z-index: 1; right: 12px; width: 190px; flex-direction: row; gap: 10px; padding: 9px 12px; font-size: 14px; background: white; border: 1px solid #dfe7ed; box-shadow: 0 6px 18px rgba(20, 40, 60, .14); }
+  nav a.nav-extra.aberto[aria-current="page"] { background: #e7f5ef; }
+  /* Empilhados acima da barra, do último (embaixo) para o primeiro. */
+  nav a.nav-extra.aberto:nth-last-of-type(1) { bottom: calc(86px + env(safe-area-inset-bottom)); }
+  nav a.nav-extra.aberto:nth-last-of-type(2) { bottom: calc(136px + env(safe-area-inset-bottom)); }
+  nav a.nav-extra.aberto:nth-last-of-type(3) { bottom: calc(186px + env(safe-area-inset-bottom)); }
+  nav a.nav-extra.aberto:nth-last-of-type(4) { bottom: calc(236px + env(safe-area-inset-bottom)); }
+  nav a.nav-extra.aberto:nth-last-of-type(5) { bottom: calc(286px + env(safe-area-inset-bottom)); }
 }

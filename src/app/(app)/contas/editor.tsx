@@ -1,5 +1,6 @@
 "use client";
 
+import { Ajuda } from "../ajuda";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { lerConta, paraEditar, reais } from "@/lib/dinheiro";
@@ -173,10 +174,11 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
               aria-pressed={f.chave === filtro} onClick={() => setFiltro(f.chave)}>{f.nome}</button>
           ))}
         </div>
+        <Ajuda>
+          As contas de {mesLongo(dados.mes)} (mercado e compras do mês anterior) entram no orçamento da Nathalia de {mesLongo(anterior(dados.mes))}.
+          A parte de cada um, os gastos do casal e o Pix são calculados ao salvar.
+        </Ajuda>
       </div>
-      <p className="muted">
-        As contas de {mesLongo(dados.mes)} (mercado e compras do mês anterior) entram no orçamento da Nathalia de {mesLongo(anterior(dados.mes))}.
-      </p>
       {!dados.existe && (
         <p className="notice">
           Mês novo. {dados.copiadoDe ? `Comecei com a renda, as despesas e os extras de ${mesLongo(dados.copiadoDe)}; confira os valores.` : ""} Ele
@@ -237,8 +239,7 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
       </section>}
 
       {ver("mercado") && <section className="panel">
-        <h2>Mercado</h2>
-        <p className="muted">Com compras aqui, a despesa Mercado vira a soma delas.</p>
+        <div className="titulo-ajuda"><h2>Mercado</h2><Ajuda>Com compras aqui, a despesa Mercado vira a soma delas.</Ajuda></div>
         <div className="table-wrap">
           <table className="editavel">
             <thead><tr><th>Data</th><th className="amount">Valor</th><th>Onde</th><th /></tr></thead>
@@ -262,8 +263,7 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
       </section>}
 
       {ver("casal") && <section className="panel">
-        <h2>Gastos do casal</h2>
-        <p className="muted">O que a Nathalia lança pelo chat aparece aqui marcado como “chat”.</p>
+        <div className="titulo-ajuda"><h2>Gastos do casal</h2><Ajuda>O que a Nathalia lança pelo chat aparece aqui marcado como “chat”.</Ajuda></div>
         {SECOES[dados.formato].map((s) => {
           const linhas = gastos.filter((g) => g.secao === s.chave);
           const sub = casal.secoes.find((x) => (s.chave === "extra" ? x.chave !== "compras" : x.chave === chaveSecao(s.chave)));
@@ -326,11 +326,16 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
       </section>}
 
       {ver("resumo") && <section className="panel">
-        <h2>Resumo do mês da Nathalia <small className="muted">{mesLongo(dados.resumo.mes)}</small></h2>
-        <p className="muted">
-          A base do orçamento dela: salário − guardado − fatura inicial − casa e compras conjuntas, dividido pelas semanas.
-          {dados.resumo.copiadoDe && ` Comecei com o salário e o guardado de ${mesLongo(dados.resumo.copiadoDe)}; confira.`}
-        </p>
+        <div className="titulo-ajuda">
+          <h2>Resumo do mês da Nathalia <small className="muted">{mesLongo(dados.resumo.mes)}</small></h2>
+          <Ajuda>
+            A base do orçamento dela: salário − guardado − fatura inicial − casa e compras conjuntas, dividido pelas semanas.
+            {dados.resumo.faturaEditavel
+              ? " A fatura inicial é o valor no começo do mês. Depois que o mês começa, ela muda pelo botão Atualizar da guia Nathalia."
+              : " O mês já começou: a fatura muda pelo botão Atualizar da guia Nathalia, que guarda o histórico."}
+          </Ajuda>
+        </div>
+        {dados.resumo.copiadoDe && <p className="muted">Comecei com o salário e o guardado de {mesLongo(dados.resumo.copiadoDe)}; confira.</p>}
         <div className="fields">
           <label>Salário <Valor valor={salario} onChange={mResumo(setSalario)} formatar={reais} /></label>
           <label>Guardado <Valor valor={guardado} onChange={mResumo(setGuardado)} formatar={reais} /></label>
@@ -339,12 +344,6 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
             {dados.resumo.faturaEditavel ? <Valor valor={faturaR} onChange={mResumo(setFaturaR)} formatar={reais} />
               : <strong>{reais(dados.fatura)}</strong>}
           </label>
-          <p className="muted">
-            {dados.resumo.faturaEditavel
-              ? "Valor da fatura no começo do mês. Depois que o mês começa, ela muda pelo botão Atualizar da guia Nathalia."
-              : "O mês já começou: a fatura muda pelo botão Atualizar da guia Nathalia, que guarda o histórico."}
-            {" "}Casa + compras conjuntas vêm destas contas: <strong>{reais(pix - (faturaPix ?? 0))}</strong>.
-          </p>
         </div>
       </section>}
 

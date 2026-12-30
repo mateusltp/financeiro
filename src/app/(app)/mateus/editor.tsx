@@ -1,5 +1,6 @@
 "use client";
 
+import { Ajuda } from "../ajuda";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { lerConta, paraEditar, reais } from "@/lib/dinheiro";
@@ -151,7 +152,8 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
         <summary><h2>Flash</h2><b>{reais(fl ?? 0)}</b></summary>
         <div className="fields">
           <label>Saldo do Flash <Valor valor={flash} onChange={(v) => { setFlash(v); setSujo(true); setMsg(null); }} /></label>
-          <p className="muted">Soma ao total. Mudar o saldo só mexe na semana atual. Disponível no mês: <strong>{reais(t.disponivel)}</strong> (total {reais(t.total)} + flash {reais(fl ?? 0)}).</p>
+          <p className="muted">Disponível no mês: <strong>{reais(t.disponivel)}</strong></p>
+          <Ajuda>O Flash soma ao total (total {reais(t.total)} + flash {reais(fl ?? 0)}). Mudar o saldo só mexe na semana atual.</Ajuda>
         </div>
       </details>
 
@@ -184,10 +186,10 @@ export function EditorMateus({ dados, meses }: { dados: DadosMateus; meses: { va
             </tbody>
           </table>
         </div>
-        <p className="muted">
+        <Ajuda>
           Disponível no mês (receitas − despesas + flash) dividido pelas semanas, valor do início do mês. Mudança depois em despesas,
           complementos ou flash sai só da semana em que aconteceu; mudança nas receitas é repartida da semana em diante.
-        </p>
+        </Ajuda>
       </details>
 
         </div>

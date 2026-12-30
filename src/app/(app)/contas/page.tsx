@@ -12,12 +12,7 @@ export default function ContasPage({ searchParams }: PageProps<"/contas">) {
   return (
     <>
       <header className="page-header">
-        <div className="eyebrow">Mateus e Nathalia</div>
         <h1>Contas da casa</h1>
-        <p className="muted">
-          Renda, despesas, mercado, extras e gastos do casal de cada mês. A parte de cada um, os gastos do casal
-          e o Pix são calculados ao salvar.
-        </p>
       </header>
       <Suspense fallback={<p className="muted">Carregando as contas...</p>}>
         <Contas searchParams={searchParams} />
