@@ -52,7 +52,7 @@ async function Contas({ searchParams }: { searchParams: PageProps<"/contas">["se
   const dados = await carregarMes(supabase, mes, mesesCasa);
   if ("erro" in dados) return <p className="notice" data-error="true">{dados.erro}</p>;
   const opcoes = meses.map((m) => ({ valor: m, nome: mesLongo(m) + (mesesCasa.includes(m) ? "" : " (novo)") + (pagos.has(somarMeses(m, -1)) ? " (pago)" : "") }));
-  return <EditorContas key={`${mes}|${dados.versao}`} dados={dados} meses={opcoes} />;
+  return <EditorContas key={`${mes}|${dados.versao}`} dados={dados} meses={opcoes} pago={pagos.has(somarMeses(mes, -1))} />;
 }
 
 type Supa = Awaited<ReturnType<typeof createClient>>;

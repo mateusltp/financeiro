@@ -53,7 +53,7 @@ const NOMES_BOLETO: Record<Grupo, RegExp> = { aluguel: /^aluguel/i, condominio: 
 const soma = (l: (number | null)[]) => l.reduce<number>((t, v) => t + (v ?? 0), 0);
 
 // Editor de um mês das contas da casa (o bloco do mês na antiga planilha).
-export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor: string; nome: string }[] }) {
+export function EditorContas({ dados, meses, pago }: { dados: DadosMes; meses: { valor: string; nome: string }[]; pago: boolean }) {
   const router = useRouter();
   const [rendaM, setRendaM] = useState(paraEditar(dados.renda_mateus));
   const [rendaN, setRendaN] = useState(paraEditar(dados.renda_nathalia));
@@ -179,6 +179,9 @@ export function EditorContas({ dados, meses }: { dados: DadosMes; meses: { valor
           A parte de cada um, os gastos do casal e o Pix são calculados ao salvar.
         </Ajuda>
       </div>
+      <p className="contas-pagamento">
+        {pago ? "Contas pagas em " : "Contas que serão pagas em "}<strong>{mesLongo(dados.mes)}</strong>
+      </p>
       {!dados.existe && (
         <p className="notice">
           Mês novo. {dados.copiadoDe ? `Comecei com a renda, as despesas e os extras de ${mesLongo(dados.copiadoDe)}; confira os valores.` : ""} Ele

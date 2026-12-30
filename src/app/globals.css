@@ -463,3 +463,6 @@ nav button.nav-mais-menu { display: none; }
   nav a.nav-extra.aberto:nth-last-of-type(4) { bottom: calc(236px + env(safe-area-inset-bottom)); }
   nav a.nav-extra.aberto:nth-last-of-type(5) { bottom: calc(286px + env(safe-area-inset-bottom)); }
 }
+
+/* Contas: mês em que as contas são pagas. */
+.contas-pagamento { margin: 0 0 12px; font-size: 1.05rem; }
