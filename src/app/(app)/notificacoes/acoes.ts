@@ -20,7 +20,7 @@ type Resposta = { ok: true; lancados: number; descartados: number } | { ok: fals
 // "Só Mateus" não faz nada: só tira da lista, como o ✕. A guia Mateus não recebe nada das notificações: lá ele lança
 // à mão qualquer aumento de despesa. Cada compra guarda o que foi lançado (vincular_notificacao):
 // excluir o gasto na guia Nathalia devolve a compra para a lista.
-// Flash (só o Mateus): mesmas opções do cartão dele, sempre à vista, e o valor total sai do saldo Flash da guia Mateus
+// Flash: mesmas opções do cartão dele, sempre à vista, e o valor total sai do saldo Flash da guia Mateus
 // (também no "Só Mateus").
 // O desconto semanal conta na semana da DATA DA COMPRA, não na do dia em que foi salva.
 export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta> {

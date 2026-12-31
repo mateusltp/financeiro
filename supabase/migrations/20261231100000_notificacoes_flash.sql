@@ -1,4 +1,4 @@
--- Notificações do cartão Flash (2026-12-31). Só o Mateus vê e grava. Gravar uma compra desconta o valor total do saldo
+-- Notificações do cartão Flash (2026-12-31). Os dois veem e gravam, como nos outros cartões. Gravar uma compra desconta o valor total do saldo
 -- Flash da guia Mateus, na semana da compra; devolver a compra para a lista devolve o saldo. Pode rodar de novo sem erro.
 
 alter table notificacao_compra drop constraint if exists notificacao_compra_cartao_check;
@@ -9,7 +9,7 @@ alter table notificacao_compra add column if not exists flash_data date;
 
 drop policy if exists "membros leem" on notificacao_compra;
 create policy "membros leem" on notificacao_compra for select to authenticated
-  using (eh_membro() and (cartao <> 'flash' or eh_mateus()));
+  using (eh_membro());
 
 -- Soma p_delta (centavos, negativo = gasto) ao saldo Flash do mês. No histórico a mudança entra em p_data: um registro
 -- novo nessa data e os posteriores acompanham, para o desconto ficar na semana da compra.
@@ -35,7 +35,7 @@ create or replace function descontar_flash(p_id uuid, p_mes competencia, p_data 
 language plpgsql security definer set search_path = public as $$
 declare v_valor bigint;
 begin
-  if not eh_mateus() then raise exception 'Só o Mateus grava compras do Flash.'; end if;
+  if not interno.pode_editar_contas() then raise exception 'Sem permissão para editar as contas.'; end if;
   update notificacao_compra set flash_mes = p_mes, flash_data = p_data
    where id = p_id and cartao = 'flash' and situacao = 'pendente' and flash_mes is null
   returning valor into v_valor;
@@ -44,31 +44,6 @@ begin
 end $$;
 revoke execute on function descontar_flash from public, anon;
 grant execute on function descontar_flash to authenticated;
-
--- A Nathalia não descarta nem vincula compras do Flash.
-create or replace function resolver_notificacoes(p_ids uuid[]) returns int
-language plpgsql security definer set search_path = public as $$
-declare n int;
-begin
-  if not interno.pode_editar_contas() then raise exception 'Sem permissão para editar as contas.'; end if;
-  update notificacao_compra set situacao = 'resolvida', resolvida_em = now(), resolvida_por = lower(auth.jwt() ->> 'email')
-  where id = any(p_ids) and situacao = 'pendente' and (cartao <> 'flash' or eh_mateus());
-  get diagnostics n = row_count;
-  return n;
-end $$;
-
-create or replace function vincular_notificacao(p_id uuid, p_gasto uuid, p_lancamento uuid, p_parcelas int) returns int
-language plpgsql security definer set search_path = public as $$
-declare n int;
-begin
-  if not interno.pode_editar_contas() then raise exception 'Sem permissão para editar as contas.'; end if;
-  update notificacao_compra
-     set situacao = 'resolvida', resolvida_em = now(), resolvida_por = lower(auth.jwt() ->> 'email'),
-         gasto_id = p_gasto, lancamento = p_lancamento, parcelas = coalesce(p_parcelas, parcelas)
-   where id = p_id and situacao = 'pendente' and (cartao <> 'flash' or eh_mateus());
-  get diagnostics n = row_count;
-  return n;
-end $$;
 
 -- Devolver a compra para a lista (Excluir na guia Nathalia, também por ela) devolve o saldo do Flash.
 create or replace function reabrir_notificacoes(p_gasto uuid, p_lancamento uuid) returns int
@@ -92,7 +67,30 @@ begin
   return n;
 end $$;
 
-revoke execute on function resolver_notificacoes, vincular_notificacao, reabrir_notificacoes from public, anon;
-grant execute on function resolver_notificacoes, vincular_notificacao, reabrir_notificacoes to authenticated;
+revoke execute on function reabrir_notificacoes from public, anon;
+grant execute on function reabrir_notificacoes to authenticated;
+
+create or replace function resolver_notificacoes(p_ids uuid[]) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not interno.pode_editar_contas() then raise exception 'Sem permissão para editar as contas.'; end if;
+  update notificacao_compra set situacao = 'resolvida', resolvida_em = now(), resolvida_por = lower(auth.jwt() ->> 'email')
+  where id = any(p_ids) and situacao = 'pendente';
+  get diagnostics n = row_count;
+  return n;
+end $$;
+create or replace function vincular_notificacao(p_id uuid, p_gasto uuid, p_lancamento uuid, p_parcelas int) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not interno.pode_editar_contas() then raise exception 'Sem permissão para editar as contas.'; end if;
+  update notificacao_compra
+     set situacao = 'resolvida', resolvida_em = now(), resolvida_por = lower(auth.jwt() ->> 'email'),
+         gasto_id = p_gasto, lancamento = p_lancamento, parcelas = coalesce(p_parcelas, parcelas)
+   where id = p_id and situacao = 'pendente';
+  get diagnostics n = row_count;
+  return n;
+end $$;
 
 notify pgrst, 'reload schema';
