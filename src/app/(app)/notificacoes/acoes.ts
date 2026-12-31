@@ -20,6 +20,8 @@ type Resposta = { ok: true; lancados: number; descartados: number } | { ok: fals
 // "Só Mateus" não faz nada: só tira da lista, como o ✕. A guia Mateus não recebe nada das notificações: lá ele lança
 // à mão qualquer aumento de despesa. Cada compra guarda o que foi lançado (vincular_notificacao):
 // excluir o gasto na guia Nathalia devolve a compra para a lista.
+// Flash (só o Mateus): mesmas opções do cartão dele, sempre à vista, e o valor total sai do saldo Flash da guia Mateus
+// (também no "Só Mateus").
 // O desconto semanal conta na semana da DATA DA COMPRA, não na do dia em que foi salva.
 export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta> {
   if (!decisoes.length) return { ok: false, mensagem: "Nada para gravar." };
@@ -35,8 +37,8 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
     const parcelas = Math.round(Number(d.parcelas));
     // Nome em branco volta para o que veio na notificação.
     const nome = String(d.descricao ?? "").replace(/\s+/g, " ").trim().slice(0, 70);
-    return [{ id: n.id as string, cartao: n.cartao as "mateus" | "nathalia", data: String(n.data), descricao: nome || (n.descricao as string),
-      valor: Number(n.valor), destino: d.destino, parcelas: parcelas >= 1 && parcelas <= 12 ? parcelas : 0 }];
+    return [{ id: n.id as string, cartao: n.cartao as "mateus" | "nathalia" | "flash", data: String(n.data), descricao: nome || (n.descricao as string),
+      valor: Number(n.valor), destino: d.destino, parcelas: n.cartao === "flash" ? 1 : parcelas >= 1 && parcelas <= 12 ? parcelas : 0 }];
   });
   const ruim = itens.find((n) => n.destino !== "mateus" && (!n.parcelas || n.valor < n.parcelas));
   if (ruim) return { ok: false, mensagem: `"${ruim.descricao}": parcelas inválidas para ${ruim.valor} centavos. Nada foi gravado.` };
@@ -63,7 +65,7 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
   // Registra antes o que já estava pendente, para não cair na data de uma compra.
   await registrarDespesas(supabase, hoje).catch((e) => console.error("Registrar despesas:", e));
   for (const n of itens) {
-    if (n.destino === "mateus") {
+    if (n.destino === "mateus" && n.cartao !== "flash") {
       const r = await supabase.rpc("resolver_notificacoes", { p_ids: [n.id] });
       if (r.error) return falha(r.error.message);
       total.descartados++; feitas.push(n.id);
@@ -94,13 +96,21 @@ export async function gravarNotificacoes(decisoes: Decisao[]): Promise<Resposta>
       const ligado = await supabase.from("gasto_cartao")
         .update({ data: dataDoDesconto(n.data, hoje, inicio), ...(casal && { lancamento_casal: casal }) }).eq("id", gasto);
       if (ligado.error) console.error("Ajustar data e ligação do gasto:", ligado.error);
-    } else {
+    } else if (n.destino !== "mateus") {
       const l = await supabase.rpc("lancar_gasto_casal", {
         p_mes: somarMeses(aberta, 1), p_secao: n.destino === "dividido" ? "compras" : "cartao_mateus",
         p_descricao: n.descricao, p_total: n.valor, p_parcelas: n.parcelas, p_origem: "notificacao", p_data: n.data,
       });
       if (l.error) return falha(`"${n.descricao}": ${l.error.message}`);
       casal = l.data as string;
+    }
+
+    if (n.cartao === "flash") {
+      const s = await supabase.rpc("descontar_flash", { p_id: n.id, p_mes: aberta, p_data: dataDoDesconto(n.data, hoje, inicio) });
+      if (s.error) {
+        if (casal) await supabase.rpc("excluir_gasto_casal", { p_lancamento: casal });
+        return falha(`"${n.descricao}": ${s.error.message}`);
+      }
     }
 
     aRegistrar = n.data; // já lançada

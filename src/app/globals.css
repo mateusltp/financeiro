@@ -464,3 +464,5 @@ nav button.nav-mais-menu { display: none; }
   nav a.nav-sub { margin-left: 22px; padding-top: 9px; padding-bottom: 9px; font-size: 13px; }
   nav a.nav-sub-fechado { display: none; }
 }
+
+.nf-card.nf-flash { --cor: #c4106a; --fundo: #ffe8f3; }

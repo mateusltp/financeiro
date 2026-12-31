@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { gerarJson } from "@/lib/gemini";
 import { hojeSP } from "@/lib/datas";
 import { reais } from "@/lib/dinheiro";
-import { INSTRUCAO_NOTIFICACAO, cartaoDaNotificacao, interpretarNotificacao } from "@/lib/notificacao/ler-notificacao";
+import { INSTRUCAO_NOTIFICACAO, cartaoDaNotificacao, interpretarNotificacao, lerNotificacaoFlash } from "@/lib/notificacao/ler-notificacao";
 
 // POST /api/notificacao   Authorization: Bearer <NOTIFICACAO_TOKEN>
 // O cartão vem do "final XXXX" do texto (o ?cartao= da URL não é mais usado). Corpo: o texto da notificação (texto puro ou JSON { "texto": "..." }). Chamado pelo Atalhos do iPhone.
@@ -40,11 +40,12 @@ export async function POST(request: Request): Promise<Response> {
   if (repetida.data?.length) return Response.json({ ok: true, mensagem: "Já recebida." });
 
   // O cartão vem do "final XXXX" do texto. Final desconhecido ou ausente: não faz nada (nem chama o Gemini).
-  const cartao = cartaoDaNotificacao(texto);
+  const flash = lerNotificacaoFlash(texto, hojeSP());
+  const cartao = flash ? "flash" : cartaoDaNotificacao(texto);
   if (!cartao) return Response.json({ ok: true, mensagem: "Cartão não reconhecido; ignorada." });
 
-  let compra;
-  try {
+  let compra = flash;
+  if (!compra) try {
     compra = interpretarNotificacao(await gerarJson(INSTRUCAO_NOTIFICACAO, [{ text: texto }], 20000), hojeSP());
   } catch (e) {
     return Response.json({ ok: false, mensagem: e instanceof Error ? e.message : String(e) }, { status: 502 });

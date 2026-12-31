@@ -7,10 +7,11 @@ import { dataBR } from "@/lib/datas";
 import { descartarNotificacoes, gravarNotificacoes, type Decisao } from "./acoes";
 
 export type Pendente = {
-  id: string; cartao: "mateus" | "nathalia"; data: string; descricao: string; valor: number; texto: string;
+  id: string; cartao: "mateus" | "nathalia" | "flash"; data: string; descricao: string; valor: number; texto: string;
 };
 
 type Destino = Decisao["destino"];
+const CARTOES = { mateus: "Cartão Mateus", nathalia: "Cartão Nathalia", flash: "Flash" };
 const ROTULOS: Record<Destino, { curto: string; longo: string }> = {
   dividido: { curto: "Dividir ÷2", longo: "Dividir por 2" },
   nathalia: { curto: "Só Nathalia", longo: "Só Nathalia" },
@@ -90,10 +91,12 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
 
   async function gravar() {
     setMsg(null);
-    const soMateus = lista.filter((p) => destino(p.id) === "mateus");
+    // No Flash, "Só Mateus" também grava: o valor sai do saldo.
+    const soTira = (p: Pendente) => p.cartao !== "flash" && destino(p.id) === "mateus";
+    const soMateus = lista.filter(soTira);
     const lancar = lista.flatMap((p) => {
       const d = destino(p.id);
-      return d && d !== "mateus" ? [{ id: p.id, destino: d, parcelas: vezes(p.id), descricao: nomes[p.id] ?? p.descricao }] : [];
+      return d && !soTira(p) ? [{ id: p.id, destino: d, parcelas: vezes(p.id), descricao: nomes[p.id] ?? p.descricao }] : [];
     });
     if (lancar.length) {
       setOcupado(true);
@@ -141,7 +144,7 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
                             onChange={(e) => setNomes((x) => ({ ...x, [p.id]: e.target.value.replace(/[\r\n]+/g, " ") }))}
                             // Enter só fecha o teclado.
                             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }} />
-                          <small>Cartão {p.cartao === "nathalia" ? "Nathalia" : "Mateus"}</small>
+                          <small>{CARTOES[p.cartao]}</small>
                         </div>
                         <div className="nf-valor">
                           <b>{reais(p.valor)}</b>
@@ -153,7 +156,8 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
                       <div className="nf-acoes">
                         <div className="nf-quem" role="radiogroup" aria-label={`Quem paga ${p.descricao}`}>
                           {opcoes.map((o) => (
-                            <button key={o} type="button" role="radio" aria-checked={d === o} title={ROTULOS[o].longo}
+                            <button key={o} type="button" role="radio" aria-checked={d === o}
+                              title={p.cartao === "flash" && o === "mateus" ? "Só Mateus (só desconta do Flash)" : ROTULOS[o].longo}
                               className={d === o ? "ativo" : undefined}
                               // Tocar de novo na opção marcada desmarca.
                               onClick={() => setDestinos(({ [p.id]: atual, ...resto }) => (atual === o ? resto : { ...resto, [p.id]: o }))}>
@@ -161,7 +165,7 @@ export function Notificacoes({ pendentes, hoje }: { pendentes: Pendente[]; hoje:
                             </button>
                           ))}
                         </div>
-                        {d !== "mateus" && (
+                        {d !== "mateus" && p.cartao !== "flash" && (
                           <select aria-label={`Parcelas de ${p.descricao}`} value={n} disabled={ocupado}
                             onChange={(e) => setParcelas((x) => ({ ...x, [p.id]: Number(e.target.value) }))}>
                             {Array.from({ length: 12 }, (_, i) => i + 1).map((v) => (

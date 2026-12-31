@@ -40,6 +40,19 @@ export function dataDaNotificacao(ddmm: string, hoje: string): string {
   return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === iso && iso <= hoje ? iso : hoje;
 }
 
+// Notificação do Flash (formato fixo, sem Gemini): "... Compra de R$ 7,50 em LOJA realizada. Seu saldo em Flexível
+// ACT 2026 é R$ 3,49." É pré-pago: sempre à vista; a data é a do recebimento.
+const FLASH = /compra de R\$\s*([\d.]+,\d{2}) em (.+?) realizada\.?\s*seu saldo em flex/i;
+
+export function lerNotificacaoFlash(texto: string, hoje: string): CompraNotificacao | null {
+  const m = texto.match(FLASH);
+  if (!m) return null;
+  const valor = Math.round(Number(m[1].replace(/\./g, "").replace(",", ".")) * 100);
+  const descricao = m[2].replace(/\s+/g, " ").trim().slice(0, 70);
+  if (!descricao || !Number.isSafeInteger(valor) || valor <= 0 || valor > 100000000) return null;
+  return { data: hoje, descricao, valor, parcelas: 1 };
+}
+
 // Finais de cartão conhecidos (a automação do iPhone recebe as notificações de todos os cartões).
 const CARTOES_POR_FINAL: Record<string, "mateus" | "nathalia"> = { "3435": "nathalia", "1684": "mateus", "8695": "mateus" };
 
